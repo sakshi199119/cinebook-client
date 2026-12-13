@@ -889,7 +889,9 @@
                         <td>
                             <span class="badge ${s.active ? 'confirmed' : 'pending'}">${s.active ? 'Active' : 'Disabled'}</span>
                         </td>
-                        <td style="display:flex; gap:6px;">
+                        <td style="display:flex; flex-wrap:wrap; gap:6px;">
+                            <button class="btn-danger-sm" style="background:rgba(46,204,113,0.18); border-color:var(--success);"
+                                onclick="resetStaffPassword('${s._id}', '${escapeHtml(s.username)}')">Reset Pass</button>
                             <button class="btn-danger-sm" style="background:rgba(255,255,255,0.08); border-color:var(--glass-border);"
                                 onclick="toggleStaff('${s._id}', ${!s.active})">${s.active ? 'Disable' : 'Enable'}</button>
                             <button class="btn-danger-sm" onclick="deleteStaff('${s._id}')">Delete</button>
@@ -931,6 +933,30 @@
                 msgEl.textContent = 'Error creating gate account.';
             }
         });
+
+        async function resetStaffPassword(id, username) {
+            const newPassword = prompt(`Enter new password for ${username} (min 6 characters):`);
+            if (!newPassword) return;
+            if (newPassword.length < 6) {
+                alert('Password must be at least 6 characters.');
+                return;
+            }
+            try {
+                const res = await authFetch(`${API_BASE}/staff/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: newPassword })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || 'Failed to update password.');
+                    return;
+                }
+                alert(`Password updated for ${username}.`);
+            } catch (err) {
+                console.error('Reset staff password error:', err);
+            }
+        }
 
         async function toggleStaff(id, nextActive) {
             try {

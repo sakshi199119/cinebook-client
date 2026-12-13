@@ -40,6 +40,7 @@ router.post('/login', async (req, res) => {
 
         const normalizedUser = typeof username === 'string' ? username.trim().toLowerCase() : '';
         if (normalizedUser && typeof password === 'string') {
+            await Staff.ensureDefaultGates();
             const staff = await Staff.findOne({ username: normalizedUser, active: true });
             if (staff && staff.verifyPassword(password)) {
                 const token = jwt.sign(
@@ -141,6 +142,7 @@ router.post('/scan-ticket', authScannerOrAdmin, async (req, res) => {
 // GET /api/admin/staff - List gate scanner accounts (Admin only)
 router.get('/staff', authAdmin, async (req, res) => {
     try {
+        await Staff.ensureDefaultGates();
         const staffList = await Staff.find()
             .select('username gateName role active createdAt')
             .sort({ createdAt: 1 });

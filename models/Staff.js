@@ -25,4 +25,29 @@ StaffSchema.methods.verifyPassword = function (password) {
     return crypto.timingSafeEqual(derived, stored);
 };
 
+StaffSchema.statics.ensureDefaultGates = async function () {
+    const count = await this.countDocuments();
+    if (count > 0) return;
+
+    const defaults = [
+        { username: 'gate1', gateName: 'Gate 1', password: process.env.GATE1_PASSWORD || 'Gate1#2026' },
+        { username: 'gate2', gateName: 'Gate 2', password: process.env.GATE2_PASSWORD || 'Gate2#2026' },
+        { username: 'gate3', gateName: 'Gate 3', password: process.env.GATE3_PASSWORD || 'Gate3#2026' }
+    ];
+
+    const docs = defaults.map(item => {
+        const { salt, hash } = this.hashPassword(item.password);
+        return {
+            username: item.username,
+            gateName: item.gateName,
+            passwordHash: hash,
+            passwordSalt: salt,
+            role: 'scanner',
+            active: true
+        };
+    });
+
+    await this.insertMany(docs);
+};
+
 module.exports = mongoose.model('Staff', StaffSchema);
