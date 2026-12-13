@@ -24,7 +24,8 @@ const BookingSchema = new mongoose.Schema({
     qrCodeDataURL: String,
     ticketEmailSent: { type: Boolean, default: false },
     isUsed: { type: Boolean, default: false },
-    scannedAt: { type: Date, default: null }
+    scannedAt: { type: Date, default: null },
+    scannedBy: { type: String, default: null }
 }, { timestamps: true });
 
 // Indexing for performance and lookup

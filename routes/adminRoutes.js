@@ -6,7 +6,8 @@ const Movie = require('../models/Movie');
 const Show = require('../models/Show');
 const Seat = require('../models/Seat');
 const Booking = require('../models/Booking');
-const authAdmin = require('../middleware/auth');
+const Staff = require('../models/Staff');
+const { authAdmin, authScannerOrAdmin } = require('../middleware/auth');
 const jwt = require('jsonwebtoken');
 
 const timingSafeMatch = (provided, expected) => {
@@ -16,26 +17,61 @@ const timingSafeMatch = (provided, expected) => {
     return crypto.timingSafeEqual(hashA, hashB);
 };
 
-// Admin Login (Environment-configured credentials)
-router.post('/login', (req, res) => {
-    const adminUser = process.env.ADMIN_USERNAME;
-    const adminPass = process.env.ADMIN_PASSWORD;
-    const jwtSecret = process.env.JWT_SECRET;
+// Login for Admin (env credentials) or Gate Scanner Staff (MongoDB)
+router.post('/login', async (req, res) => {
+    try {
+        const adminUser = process.env.ADMIN_USERNAME;
+        const adminPass = process.env.ADMIN_PASSWORD;
+        const jwtSecret = process.env.JWT_SECRET;
 
-    if (!adminUser || !adminPass || !jwtSecret) {
-        return res.status(500).json({ error: 'Admin authentication is not configured on the server.' });
+        if (!adminUser || !adminPass || !jwtSecret) {
+            return res.status(500).json({ error: 'Admin authentication is not configured on the server.' });
+        }
+
+        const { username, password } = req.body || {};
+        if (timingSafeMatch(username, adminUser) && timingSafeMatch(password, adminPass)) {
+            const token = jwt.sign(
+                { username: adminUser, role: 'admin', gateName: 'Admin' },
+                jwtSecret,
+                { expiresIn: '12h' }
+            );
+            return res.json({ token, role: 'admin', username: adminUser, gateName: 'Admin' });
+        }
+
+        const normalizedUser = typeof username === 'string' ? username.trim().toLowerCase() : '';
+        if (normalizedUser && typeof password === 'string') {
+            const staff = await Staff.findOne({ username: normalizedUser, active: true });
+            if (staff && staff.verifyPassword(password)) {
+                const token = jwt.sign(
+                    { username: staff.username, role: 'scanner', gateName: staff.gateName },
+                    jwtSecret,
+                    { expiresIn: '12h' }
+                );
+                return res.json({
+                    token,
+                    role: 'scanner',
+                    username: staff.username,
+                    gateName: staff.gateName
+                });
+            }
+        }
+
+        return res.status(401).json({ error: 'Invalid credentials' });
+    } catch (err) {
+        return res.status(500).json({ error: err.message });
     }
-
-    const { username, password } = req.body || {};
-    if (timingSafeMatch(username, adminUser) && timingSafeMatch(password, adminPass)) {
-        const token = jwt.sign({ username: adminUser, role: 'admin' }, jwtSecret, { expiresIn: '8h' });
-        return res.json({ token });
-    }
-
-    return res.status(401).json({ error: 'Invalid credentials' });
 });
 
-// GET /api/admin/bookings - View recent bookings
+// GET /api/admin/me - Current authenticated user profile
+router.get('/me', authScannerOrAdmin, (req, res) => {
+    res.json({
+        username: req.admin.username,
+        role: req.admin.role,
+        gateName: req.admin.gateName || (req.admin.role === 'admin' ? 'Admin' : 'Gate')
+    });
+});
+
+// GET /api/admin/bookings - View recent bookings (Admin only)
 router.get('/bookings', authAdmin, async (req, res) => {
     try {
         const bookings = await Booking.find()
@@ -48,8 +84,8 @@ router.get('/bookings', authAdmin, async (req, res) => {
     }
 });
 
-// POST /api/admin/scan-ticket - Admin scans QR code (atomic one-time redemption)
-router.post('/scan-ticket', authAdmin, async (req, res) => {
+// POST /api/admin/scan-ticket - Admin or Gate Staff scans QR code (atomic one-time redemption)
+router.post('/scan-ticket', authScannerOrAdmin, async (req, res) => {
     try {
         const rawId = req.body?.ticketId;
         const ticketId = typeof rawId === 'string' ? rawId.trim() : '';
@@ -74,9 +110,13 @@ router.post('/scan-ticket', authAdmin, async (req, res) => {
             return res.status(400).json({ error: 'Ticket is not confirmed/paid' });
         }
 
+        const scannerLabel = req.admin.gateName
+            ? `${req.admin.gateName} (${req.admin.username})`
+            : req.admin.username;
+
         const updated = await Booking.findOneAndUpdate(
             { _id: existing._id, status: 'confirmed', isUsed: false },
-            { isUsed: true, scannedAt: new Date() },
+            { isUsed: true, scannedAt: new Date(), scannedBy: scannerLabel },
             { new: true }
         ).populate({
             path: 'showId',
@@ -87,6 +127,7 @@ router.post('/scan-ticket', authAdmin, async (req, res) => {
             return res.status(400).json({
                 error: 'Ticket Already Used',
                 scannedAt: existing.scannedAt,
+                scannedBy: existing.scannedBy || 'Previous Scanner',
                 details: existing
             });
         }
@@ -97,7 +138,114 @@ router.post('/scan-ticket', authAdmin, async (req, res) => {
     }
 });
 
-// GET /api/admin/shows - List all shows
+// GET /api/admin/staff - List gate scanner accounts (Admin only)
+router.get('/staff', authAdmin, async (req, res) => {
+    try {
+        const staffList = await Staff.find()
+            .select('username gateName role active createdAt')
+            .sort({ createdAt: 1 });
+        res.json(staffList);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/admin/staff - Create a gate scanner account (Admin only)
+router.post('/staff', authAdmin, async (req, res) => {
+    try {
+        const { username, password, gateName } = req.body || {};
+        const cleanUser = typeof username === 'string' ? username.trim().toLowerCase() : '';
+        const cleanGate = typeof gateName === 'string' ? gateName.trim() : '';
+
+        if (!cleanUser || cleanUser.length < 3) {
+            return res.status(400).json({ error: 'Username must be at least 3 characters.' });
+        }
+        if (process.env.ADMIN_USERNAME && cleanUser === process.env.ADMIN_USERNAME.trim().toLowerCase()) {
+            return res.status(400).json({ error: 'Cannot reuse the main admin username.' });
+        }
+        if (typeof password !== 'string' || password.length < 6) {
+            return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+        }
+        if (!cleanGate) {
+            return res.status(400).json({ error: 'Gate name is required (e.g. Gate 1).' });
+        }
+
+        const existing = await Staff.findOne({ username: cleanUser });
+        if (existing) {
+            return res.status(409).json({ error: 'That username already exists.' });
+        }
+
+        const { salt, hash } = Staff.hashPassword(password);
+        const created = await Staff.create({
+            username: cleanUser,
+            passwordHash: hash,
+            passwordSalt: salt,
+            gateName: cleanGate,
+            active: true
+        });
+
+        res.status(201).json({
+            _id: created._id,
+            username: created.username,
+            gateName: created.gateName,
+            active: created.active
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PATCH /api/admin/staff/:id - Enable/disable or reset password for gate scanner (Admin only)
+router.patch('/staff/:id', authAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid staff ID.' });
+        }
+
+        const updates = {};
+        if (typeof req.body?.active === 'boolean') {
+            updates.active = req.body.active;
+        }
+        if (typeof req.body?.gateName === 'string' && req.body.gateName.trim()) {
+            updates.gateName = req.body.gateName.trim();
+        }
+        if (typeof req.body?.password === 'string' && req.body.password.length > 0) {
+            if (req.body.password.length < 6) {
+                return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+            }
+            const { salt, hash } = Staff.hashPassword(req.body.password);
+            updates.passwordHash = hash;
+            updates.passwordSalt = salt;
+        }
+
+        const updated = await Staff.findByIdAndUpdate(id, updates, { new: true })
+            .select('username gateName role active');
+        if (!updated) {
+            return res.status(404).json({ error: 'Staff user not found.' });
+        }
+
+        res.json(updated);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// DELETE /api/admin/staff/:id - Delete a gate scanner account (Admin only)
+router.delete('/staff/:id', authAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid staff ID.' });
+        }
+        await Staff.findByIdAndDelete(id);
+        res.json({ message: 'Staff account deleted.' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /api/admin/shows - List all shows (Admin only)
 router.get('/shows', authAdmin, async (req, res) => {
     try {
         await Show.ensureDefaultShow();

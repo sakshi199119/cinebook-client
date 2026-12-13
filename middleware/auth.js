@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-const authAdmin = (req, res, next) => {
+const requireRole = (allowedRoles) => (req, res, next) => {
     if (!process.env.JWT_SECRET) {
         return res.status(500).json({ error: 'Server authentication is not configured.' });
     }
@@ -17,7 +17,7 @@ const authAdmin = (req, res, next) => {
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        if (decoded.role !== 'admin') {
+        if (!allowedRoles.includes(decoded.role)) {
             return res.status(403).json({ error: 'Forbidden.' });
         }
         req.admin = decoded;
@@ -27,4 +27,9 @@ const authAdmin = (req, res, next) => {
     }
 };
 
+const authAdmin = requireRole(['admin']);
+const authScannerOrAdmin = requireRole(['admin', 'scanner']);
+
 module.exports = authAdmin;
+module.exports.authAdmin = authAdmin;
+module.exports.authScannerOrAdmin = authScannerOrAdmin;
