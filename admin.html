@@ -366,10 +366,11 @@
                         <input type="number" id="show-price-input" placeholder="Ticket Price (₹)" min="1" required>
                     </div>
                     <div class="inline-form-row">
-                        <input type="text" id="show-theatre-input" placeholder="Theatre / Hall" value="Main Screen">
+                        <input type="text" id="show-theatre-input" placeholder="Venue / Ground" value="Main Venue">
                         <input type="date" id="show-date-input">
                     </div>
-                    <button type="submit">Create Show (48 Seats)</button>
+                    <input type="number" id="show-capacity-input" placeholder="Max Passes / Capacity (default 10000)" min="1" value="10000">
+                    <button type="submit">Create Show</button>
                 </form>
                 <p id="show-create-msg" style="font-size: 0.85rem; margin-top: 0.8rem; color: var(--text-secondary);"></p>
             </div>
@@ -650,7 +651,15 @@
                     <tr>
                         <td>${escapeHtml(show.movieTitle)}</td>
                         <td>${escapeHtml(show.time)}</td>
-                        <td>₹${show.ticketPrice}</td>
+                        <td>
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <span>₹</span>
+                                <input type="number" min="1" id="price-${show._id}" value="${show.ticketPrice}"
+                                    style="width:85px; margin:0; padding:0.35rem 0.5rem; font-size:0.85rem;">
+                                <button class="btn-danger-sm" style="background:rgba(46,204,113,0.2); border-color:var(--success);"
+                                    onclick="updateShowPrice('${show._id}', this)">Save</button>
+                            </div>
+                        </td>
                         <td>${show.bookedSeats}/${show.totalSeats}</td>
                         <td>
                             <button class="btn-danger-sm" onclick="deleteShow('${show._id}')">Delete</button>
@@ -659,6 +668,40 @@
                 `).join('');
             } catch (err) {
                 console.error('Shows fetch error:', err);
+            }
+        }
+
+        async function updateShowPrice(showId, btnEl) {
+            const input = document.getElementById(`price-${showId}`);
+            const newPrice = Number(input?.value);
+            if (!Number.isFinite(newPrice) || newPrice < 1) {
+                alert('Please enter a valid ticket price (₹1 or more).');
+                return;
+            }
+            const originalText = btnEl.textContent;
+            btnEl.textContent = '...';
+            btnEl.disabled = true;
+            try {
+                const res = await authFetch(`${API_BASE}/shows/${showId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ticketPrice: newPrice })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || 'Could not update price.');
+                    btnEl.textContent = originalText;
+                    return;
+                }
+                btnEl.textContent = 'Saved ✓';
+                setTimeout(() => {
+                    btnEl.textContent = originalText;
+                }, 1500);
+            } catch (err) {
+                console.error('Update price error:', err);
+                btnEl.textContent = originalText;
+            } finally {
+                btnEl.disabled = false;
             }
         }
 
@@ -691,7 +734,9 @@
                         time: document.getElementById('show-time-input').value,
                         ticketPrice: Number(document.getElementById('show-price-input').value),
                         theatre: document.getElementById('show-theatre-input').value,
-                        date: document.getElementById('show-date-input').value || undefined
+                        date: document.getElementById('show-date-input').value || undefined,
+                        capacity: Number(document.getElementById('show-capacity-input').value) || 10000,
+                        passMode: true
                     })
                 });
                 const data = await res.json();
@@ -701,7 +746,7 @@
                     return;
                 }
                 msgEl.style.color = 'var(--success)';
-                msgEl.textContent = `Show created with ${data.seatsCreated} seats.`;
+                msgEl.textContent = 'Show created successfully.';
                 e.target.reset();
                 fetchShows();
             } catch (err) {

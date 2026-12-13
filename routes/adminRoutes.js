@@ -100,6 +100,7 @@ router.post('/scan-ticket', authAdmin, async (req, res) => {
 // GET /api/admin/shows - List all shows
 router.get('/shows', authAdmin, async (req, res) => {
     try {
+        await Show.ensureDefaultShow();
         const shows = await Show.find().populate('movieId').sort({ date: 1, _id: 1 });
         const showsWithStats = await Promise.all(
             shows.map(async (show) => {
@@ -112,6 +113,8 @@ router.get('/shows', authAdmin, async (req, res) => {
                     date: show.date,
                     theatre: show.theatre,
                     ticketPrice: show.ticketPrice,
+                    passLabel: show.passLabel || 'General Entry Pass',
+                    allInclusive: show.allInclusive !== false,
                     totalSeats: seatDocs > 0 ? seatDocs : (show.capacity || 10000),
                     bookedSeats: seatDocs > 0 ? bookedSeatDocs : (show.bookedCount || 0)
                 };
@@ -123,17 +126,28 @@ router.get('/shows', authAdmin, async (req, res) => {
     }
 });
 
-// POST /api/admin/shows - Create a movie/show and generate seats
+// POST /api/admin/shows - Create a movie/show (pass-based or seat-map)
 router.post('/shows', authAdmin, async (req, res) => {
     try {
-        const { movieTitle, time, date, theatre, ticketPrice, rows = 6, cols = 8 } = req.body || {};
+        const {
+            movieTitle,
+            time,
+            date,
+            theatre,
+            ticketPrice,
+            passMode = true,
+            capacity = 10000,
+            allInclusive = true,
+            passLabel = 'General Entry Pass',
+            rows = 6,
+            cols = 8
+        } = req.body || {};
+
         if (!movieTitle || !time || !ticketPrice) {
             return res.status(400).json({ error: 'Movie title, show time, and ticket price are required.' });
         }
 
         const parsedPrice = Number(ticketPrice);
-        const parsedRows = Math.min(Math.max(Number(rows) || 6, 1), 15);
-        const parsedCols = Math.min(Math.max(Number(cols) || 8, 1), 16);
         if (!Number.isFinite(parsedPrice) || parsedPrice < 1) {
             return res.status(400).json({ error: 'Ticket price must be at least ₹1.' });
         }
@@ -148,27 +162,86 @@ router.post('/shows', authAdmin, async (req, res) => {
             movieId: movie._id,
             time: String(time).trim(),
             date: date ? new Date(date) : new Date(),
-            theatre: theatre ? String(theatre).trim() : 'Main Screen',
-            ticketPrice: parsedPrice
+            theatre: theatre ? String(theatre).trim() : 'Main Venue',
+            ticketPrice: parsedPrice,
+            passLabel: String(passLabel || 'General Entry Pass').trim(),
+            allInclusive: Boolean(allInclusive),
+            capacity: Math.max(Number(capacity) || 10000, 1)
         });
 
-        const seats = [];
-        for (let i = 0; i < parsedRows; i++) {
-            const rowLabel = String.fromCharCode(65 + i);
-            for (let j = 1; j <= parsedCols; j++) {
-                seats.push({
-                    showId: show._id,
-                    seatNumber: `${rowLabel}${j}`,
-                    status: 'available'
-                });
+        let seatsCreated = 0;
+        if (!passMode) {
+            const parsedRows = Math.min(Math.max(Number(rows) || 6, 1), 15);
+            const parsedCols = Math.min(Math.max(Number(cols) || 8, 1), 16);
+            const seats = [];
+            for (let i = 0; i < parsedRows; i++) {
+                const rowLabel = String.fromCharCode(65 + i);
+                for (let j = 1; j <= parsedCols; j++) {
+                    seats.push({
+                        showId: show._id,
+                        seatNumber: `${rowLabel}${j}`,
+                        status: 'available'
+                    });
+                }
             }
+            await Seat.insertMany(seats);
+            seatsCreated = seats.length;
         }
-        await Seat.insertMany(seats);
 
         res.status(201).json({
             message: 'Show created successfully',
             showId: show._id,
-            seatsCreated: seats.length
+            seatsCreated
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// PATCH /api/admin/shows/:id - Update ticket price or show details
+router.patch('/shows/:id', authAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid show ID.' });
+        }
+
+        const updates = {};
+        if (req.body?.ticketPrice !== undefined) {
+            const parsedPrice = Number(req.body.ticketPrice);
+            if (!Number.isFinite(parsedPrice) || parsedPrice < 1) {
+                return res.status(400).json({ error: 'Ticket price must be at least ₹1.' });
+            }
+            updates.ticketPrice = parsedPrice;
+        }
+        if (req.body?.passLabel !== undefined) {
+            updates.passLabel = String(req.body.passLabel).trim();
+        }
+        if (req.body?.time !== undefined) {
+            updates.time = String(req.body.time).trim();
+        }
+        if (req.body?.theatre !== undefined) {
+            updates.theatre = String(req.body.theatre).trim();
+        }
+        if (req.body?.allInclusive !== undefined) {
+            updates.allInclusive = Boolean(req.body.allInclusive);
+        }
+        if (req.body?.capacity !== undefined) {
+            const parsedCap = Number(req.body.capacity);
+            if (!Number.isFinite(parsedCap) || parsedCap < 1) {
+                return res.status(400).json({ error: 'Capacity must be at least 1.' });
+            }
+            updates.capacity = parsedCap;
+        }
+
+        const updated = await Show.findByIdAndUpdate(id, updates, { new: true }).populate('movieId');
+        if (!updated) {
+            return res.status(404).json({ error: 'Show not found.' });
+        }
+
+        res.json({
+            message: 'Show updated successfully',
+            show: updated
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

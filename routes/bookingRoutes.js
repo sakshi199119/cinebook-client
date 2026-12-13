@@ -1,7 +1,6 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const router = express.Router();
-const Movie = require('../models/Movie');
 const Seat = require('../models/Seat');
 const Show = require('../models/Show');
 const Booking = require('../models/Booking');
@@ -57,30 +56,6 @@ const sortSeatNumbers = (seats) => {
         const rowCmp = matchA[1].localeCompare(matchB[1]);
         if (rowCmp !== 0) return rowCmp;
         return Number(matchA[2]) - Number(matchB[2]);
-    });
-};
-
-const ensureDefaultShow = async () => {
-    const count = await Show.countDocuments();
-    if (count > 0) return;
-
-    const movie = await Movie.create({
-        title: 'भव्य क्रिसमस महोत्सव 2026 पुणे',
-        description: 'रंगा रंग नागपुरी लाइव शो — One-Day Special Show',
-        language: 'Hindi / Nagpuri',
-        genre: ['Cultural', 'Live Show', 'Family']
-    });
-
-    await Show.create({
-        movieId: movie._id,
-        time: 'सुबह 10:00 से शाम 5:00 बजे तक',
-        date: new Date('2026-12-20T10:00:00+05:30'),
-        theatre: 'मोतीलाल गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार',
-        ticketPrice: 350,
-        passLabel: 'General Entry Pass',
-        allInclusive: true,
-        capacity: 10000,
-        bookedCount: 0
     });
 };
 
@@ -189,7 +164,7 @@ router.get('/config', (req, res) => {
 // GET /api/bookings/shows - List available shows with movie & pricing details
 router.get('/shows', async (req, res) => {
     try {
-        await ensureDefaultShow();
+        await Show.ensureDefaultShow();
         const shows = await Show.find().populate('movieId').sort({ date: 1, _id: 1 });
         const formatted = shows.map(show => ({
             showId: show._id,
@@ -215,7 +190,7 @@ router.get('/shows', async (req, res) => {
 // GET /api/bookings/shows/default - Backward-compatible default show endpoint
 router.get('/shows/default', async (req, res) => {
     try {
-        await ensureDefaultShow();
+        await Show.ensureDefaultShow();
         const show = await Show.findOne().populate('movieId');
         if (!show) return res.status(404).json({ error: 'No shows found.' });
         res.json({
