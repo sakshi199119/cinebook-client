@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cinebook Admin | Ticket Scanner, Shows & Reports</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0a0b;
+            --bg-secondary: #141416;
+            --accent-red: #e50914;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a5;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --success: #2ecc71;
+            --warning: #f39c12;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 1rem;
+        }
+
+        h1 {
+            color: var(--accent-red);
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 2rem;
+            backdrop-filter: blur(10px);
+        }
+
+        h3 {
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-secondary);
+        }
+
+        #login-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-primary);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        input {
+            width: 100%;
+            background: var(--bg-secondary);
+            border: 1px solid var(--glass-border);
+            padding: 0.9rem 1rem;
+            border-radius: 8px;
+            color: white;
+            margin-bottom: 1rem;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            background: var(--accent-red);
+            color: white;
+            border: none;
+            padding: 0.9rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #c40812;
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--bg-secondary);
+            border: 1px solid var(--glass-border);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        #reader {
+            width: 100% !important;
+            border: none !important;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        #reader__dashboard_section_csr button {
+            background: var(--accent-red) !important;
+            color: white !important;
+            border: none !important;
+            padding: 8px 16px !important;
+            border-radius: 4px !important;
+            margin: 5px !important;
+        }
+
+        .result-card {
+            display: none;
+            margin-top: 1rem;
+            padding: 1.5rem;
+            border-radius: 12px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .result-card.success {
+            background: rgba(46, 204, 113, 0.1);
+            border: 1px solid var(--success);
+        }
+
+        .result-card.error {
+            background: rgba(229, 9, 20, 0.1);
+            border: 1px solid var(--accent-red);
+        }
+
+        .result-header {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+
+        .detail-label {
+            color: var(--text-secondary);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .stat-item {
+            background: rgba(255, 255, 255, 0.03);
+            padding: 1.5rem;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent-red);
+            margin-top: 5px;
+        }
+
+        .inline-form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .list-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            margin-top: 1rem;
+        }
+
+        .list-table th,
+        .list-table td {
+            text-align: left;
+            padding: 0.75rem 0.5rem;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        .list-table th {
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .badge {
+            padding: 0.2rem 0.6rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge.confirmed {
+            background: rgba(46, 204, 113, 0.15);
+            color: var(--success);
+        }
+
+        .badge.pending {
+            background: rgba(243, 156, 18, 0.15);
+            color: var(--warning);
+        }
+
+        .btn-danger-sm {
+            width: auto;
+            padding: 0.35rem 0.75rem;
+            font-size: 0.8rem;
+            background: rgba(229, 9, 20, 0.2);
+            border: 1px solid var(--accent-red);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="login-overlay">
+        <div class="card login-box">
+            <h1 style="text-align: center; margin-bottom: 2rem;">Admin Login</h1>
+            <form id="login-form">
+                <input type="text" id="admin-user" placeholder="Username" required>
+                <input type="password" id="admin-pass" placeholder="Password" required>
+                <button type="submit" id="login-btn">Login to Dashboard</button>
+            </form>
+            <p id="login-error"
+                style="color: var(--accent-red); font-size: 0.85rem; margin-top: 1rem; text-align: center;"></p>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>CINEBOOK ADMIN</h1>
+            <button id="logout-btn"
+                style="width: auto; padding: 0.5rem 1.5rem; background: transparent; border: 1px solid var(--glass-border);">Logout</button>
+        </header>
+
+        <div class="grid">
+            <!-- Left: Scanner -->
+            <div class="card">
+                <h3><i data-lucide="scan"></i> Ticket Scanner</h3>
+                <div id="reader"></div>
+
+                <div style="margin-top: 1.5rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem;">Or enter Ticket ID manually / upload QR image:</p>
+                    <div class="inline-form-row" style="margin-bottom: 0.75rem;">
+                        <input type="text" id="manual-ticket-id" placeholder="e.g. CB-A1B2C3D4" style="margin-bottom: 0;">
+                        <button id="manual-scan-btn" class="btn-secondary">Verify ID</button>
+                    </div>
+                    <input type="file" id="qr-input-file" accept="image/*" style="display: none;">
+                    <button id="upload-qr-btn" class="btn-secondary" style="font-size: 0.9rem;">
+                        <i data-lucide="image" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 5px;"></i>
+                        Upload QR Image
+                    </button>
+                </div>
+
+                <div id="scan-result" class="result-card">
+                    <div id="res-status" class="result-header"></div>
+                    <div class="detail-row"><span class="detail-label">Ticket ID</span><span id="res-id"></span></div>
+                    <div class="detail-row"><span class="detail-label">User</span><span id="res-user"></span></div>
+                    <div class="detail-row"><span class="detail-label">Movie</span><span id="res-movie"></span></div>
+                    <div class="detail-row"><span class="detail-label">Seats</span><span id="res-seats"></span></div>
+                    <div class="detail-row"><span class="detail-label">Amount</span><span id="res-amount"></span></div>
+                    <div id="res-scan-time" class="detail-row"><span class="detail-label">Scanned At</span><span id="res-time"></span></div>
+                    <button id="scan-new-btn" class="btn-secondary" style="margin-top: 1.5rem; font-size: 0.9rem;">
+                        Scan Next Ticket
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Reports -->
+            <div class="card">
+                <h3><i data-lucide="bar-chart-3"></i> Reports & Analytics</h3>
+
+                <div class="stat-item" style="margin-bottom: 2rem;">
+                    <div class="detail-label">Total Revenue</div>
+                    <div class="stat-value" id="stat-revenue">₹0</div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="detail-label">Confirmed Bookings</div>
+                        <div class="stat-value" id="stat-booked">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="detail-label">Tickets Scanned</div>
+                        <div class="stat-value" id="stat-scanned" style="color: var(--success);">0</div>
+                    </div>
+                </div>
+
+                <button id="refresh-stats" class="btn-secondary" style="margin-top: 2rem;">
+                    Refresh Reports & Bookings
+                </button>
+            </div>
+        </div>
+
+        <!-- Show Management -->
+        <div class="grid">
+            <div class="card">
+                <h3><i data-lucide="film"></i> Add Show</h3>
+                <form id="create-show-form">
+                    <input type="text" id="show-movie-title" placeholder="Movie / Event Title" required>
+                    <div class="inline-form-row">
+                        <input type="text" id="show-time-input" placeholder="Time (e.g. 07:00 PM)" required>
+                        <input type="number" id="show-price-input" placeholder="Ticket Price (₹)" min="1" required>
+                    </div>
+                    <div class="inline-form-row">
+                        <input type="text" id="show-theatre-input" placeholder="Theatre / Hall" value="Main Screen">
+                        <input type="date" id="show-date-input">
+                    </div>
+                    <button type="submit">Create Show (48 Seats)</button>
+                </form>
+                <p id="show-create-msg" style="font-size: 0.85rem; margin-top: 0.8rem; color: var(--text-secondary);"></p>
+            </div>
+
+            <div class="card" style="overflow-x: auto;">
+                <h3><i data-lucide="calendar"></i> Active Shows</h3>
+                <table class="list-table">
+                    <thead>
+                        <tr>
+                            <th>Movie</th>
+                            <th>Time</th>
+                            <th>Price</th>
+                            <th>Booked</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shows-table-body">
+                        <tr><td colspan="5" style="color: var(--text-secondary);">Loading shows...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Recent Bookings -->
+        <div class="card" style="overflow-x: auto;">
+            <h3><i data-lucide="ticket"></i> Recent Bookings</h3>
+            <table class="list-table">
+                <thead>
+                    <tr>
+                        <th>Ticket ID</th>
+                        <th>Customer</th>
+                        <th>Seats</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Entry</th>
+                    </tr>
+                </thead>
+                <tbody id="bookings-table-body">
+                    <tr><td colspan="6" style="color: var(--text-secondary);">Loading bookings...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = (window.location.protocol === 'file:' || window.location.origin === 'null')
+            ? 'http://localhost:5000/api/admin'
+            : '/api/admin';
+        let token = localStorage.getItem('admin_token');
+
+        function handleUnauthorized() {
+            localStorage.removeItem('admin_token');
+            token = null;
+            document.getElementById('login-overlay').classList.remove('hidden');
+            document.getElementById('login-error').textContent = 'Session expired. Please log in again.';
+        }
+
+        async function authFetch(url, options = {}) {
+            const res = await fetch(url, {
+                ...options,
+                headers: {
+                    ...(options.headers || {}),
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            if (res.status === 401 || res.status === 403) {
+                handleUnauthorized();
+                throw new Error('Unauthorized');
+            }
+            return res;
+        }
+
+        // Login Logic
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('admin-user').value.trim();
+            const password = document.getElementById('admin-pass').value;
+            const errEl = document.getElementById('login-error');
+            errEl.textContent = '';
+
+            try {
+                const res = await fetch(`${API_BASE}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (data.token) {
+                    token = data.token;
+                    localStorage.setItem('admin_token', token);
+                    document.getElementById('login-overlay').classList.add('hidden');
+                    initDashboard();
+                } else {
+                    errEl.textContent = data.error || 'Login failed';
+                }
+            } catch (err) {
+                errEl.textContent = 'Server connection error. Please try again.';
+            }
+        });
+
+        if (token) {
+            document.getElementById('login-overlay').classList.add('hidden');
+            initDashboard();
+        }
+
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            localStorage.removeItem('admin_token');
+            location.reload();
+        });
+
+        document.getElementById('scan-new-btn').addEventListener('click', () => {
+            document.getElementById('scan-result').style.display = 'none';
+            document.getElementById('qr-input-file').value = '';
+            document.getElementById('manual-ticket-id').value = '';
+            clearDetails();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        document.getElementById('manual-scan-btn').addEventListener('click', () => {
+            const ticketId = document.getElementById('manual-ticket-id').value.trim();
+            if (ticketId) submitTicketScan(ticketId);
+        });
+
+        // File Upload Logic (For PC Testing)
+        document.getElementById('upload-qr-btn').addEventListener('click', () => {
+            document.getElementById('qr-input-file').click();
+        });
+
+        document.getElementById('qr-input-file').addEventListener('change', async (e) => {
+            if (e.target.files.length === 0) return;
+            const file = e.target.files[0];
+            const html5QrCode = new Html5Qrcode('reader');
+
+            try {
+                const decodedText = await html5QrCode.scanFile(file, true);
+                onScanSuccess(decodedText);
+            } catch (err) {
+                alert('Could not find a QR code in this image. Make sure the QR code is clear.');
+            }
+        });
+
+        function initDashboard() {
+            try {
+                lucide.createIcons();
+                fetchReports();
+                fetchShows();
+                fetchBookings();
+                startScanner();
+            } catch (err) {
+                console.warn('Dashboard partial init error:', err);
+            }
+        }
+
+        function startScanner() {
+            const html5QrCode = new Html5Qrcode('reader');
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess).catch(() => {});
+        }
+
+        async function onScanSuccess(decodedText) {
+            let ticketId = decodedText.trim();
+            try {
+                const parsed = JSON.parse(decodedText);
+                ticketId = parsed.ticketId || ticketId;
+            } catch (e) {
+                if (decodedText.includes('BookingID:')) {
+                    const match = decodedText.match(/BookingID:([a-zA-Z0-9-]+)/);
+                    if (match) ticketId = match[1];
+                } else if (decodedText.includes('|')) {
+                    ticketId = decodedText.split('|')[0].trim();
+                }
+            }
+            submitTicketScan(ticketId);
+        }
+
+        async function submitTicketScan(ticketId) {
+            try {
+                const res = await authFetch(`${API_BASE}/scan-ticket`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ticketId })
+                });
+                const data = await res.json();
+                showResult(data);
+                fetchReports();
+                fetchBookings();
+            } catch (err) {
+                if (err.message !== 'Unauthorized') {
+                    alert('Scan failed: ' + err.message);
+                }
+            }
+        }
+
+        function showResult(data) {
+            const card = document.getElementById('scan-result');
+            const status = document.getElementById('res-status');
+
+            card.style.display = 'block';
+            card.className = 'result-card ' + (data.error ? 'error' : 'success');
+
+            if (data.error) {
+                status.innerHTML = `<span style="color: #e50914;">⚠ ${escapeHtml(data.error)}</span>`;
+                if (data.details) {
+                    fillDetails(data.details);
+                    document.getElementById('res-scan-time').style.display = 'flex';
+                    document.getElementById('res-time').textContent = data.details.scannedAt
+                        ? new Date(data.details.scannedAt).toLocaleString()
+                        : '-';
+                    document.getElementById('res-time').style.color = 'var(--accent-red)';
+                } else {
+                    clearDetails();
+                }
+            } else {
+                status.innerHTML = `<span style="color: var(--success);">✓ TICKET VALID (Unused)</span>`;
+                fillDetails(data.details);
+                document.getElementById('res-scan-time').style.display = 'none';
+            }
+        }
+
+        function fillDetails(ticket) {
+            document.getElementById('res-id').textContent = ticket.ticketId || '-';
+            document.getElementById('res-user').textContent = ticket.userDetails?.name || '-';
+            document.getElementById('res-movie').textContent = ticket.showId?.movieId?.title || 'Unknown';
+            document.getElementById('res-seats').textContent = (ticket.seats || []).join(', ');
+            document.getElementById('res-amount').textContent = '₹' + (ticket.totalAmount ?? 0);
+        }
+
+        function clearDetails() {
+            ['res-id', 'res-user', 'res-movie', 'res-seats', 'res-amount', 'res-time'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = '-';
+            });
+            document.getElementById('res-scan-time').style.display = 'none';
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        async function fetchReports() {
+            try {
+                const [incRes, attRes] = await Promise.all([
+                    authFetch(`${API_BASE}/reports/income`),
+                    authFetch(`${API_BASE}/reports/attendance`)
+                ]);
+                const income = await incRes.json();
+                const attend = await attRes.json();
+
+                if (income.totalRevenue !== undefined) {
+                    document.getElementById('stat-revenue').textContent = `₹${income.totalRevenue}`;
+                }
+                if (attend.totalBooked !== undefined) {
+                    document.getElementById('stat-booked').textContent = attend.totalBooked;
+                }
+                if (attend.totalUsed !== undefined) {
+                    document.getElementById('stat-scanned').textContent = attend.totalUsed;
+                }
+            } catch (err) {
+                console.error('Stats fetch error:', err);
+            }
+        }
+
+        async function fetchShows() {
+            try {
+                const res = await authFetch(`${API_BASE}/shows`);
+                const shows = await res.json();
+                const tbody = document.getElementById('shows-table-body');
+                if (!Array.isArray(shows) || shows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="color: var(--text-secondary);">No shows created yet.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = shows.map(show => `
+                    <tr>
+                        <td>${escapeHtml(show.movieTitle)}</td>
+                        <td>${escapeHtml(show.time)}</td>
+                        <td>₹${show.ticketPrice}</td>
+                        <td>${show.bookedSeats}/${show.totalSeats}</td>
+                        <td>
+                            <button class="btn-danger-sm" onclick="deleteShow('${show._id}')">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error('Shows fetch error:', err);
+            }
+        }
+
+        async function deleteShow(showId) {
+            if (!confirm('Delete this show and its seats?')) return;
+            try {
+                const res = await authFetch(`${API_BASE}/shows/${showId}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || 'Could not delete show.');
+                    return;
+                }
+                fetchShows();
+            } catch (err) {
+                console.error('Delete show error:', err);
+            }
+        }
+
+        document.getElementById('create-show-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msgEl = document.getElementById('show-create-msg');
+            msgEl.textContent = 'Creating show...';
+
+            try {
+                const res = await authFetch(`${API_BASE}/shows`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        movieTitle: document.getElementById('show-movie-title').value,
+                        time: document.getElementById('show-time-input').value,
+                        ticketPrice: Number(document.getElementById('show-price-input').value),
+                        theatre: document.getElementById('show-theatre-input').value,
+                        date: document.getElementById('show-date-input').value || undefined
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    msgEl.style.color = 'var(--accent-red)';
+                    msgEl.textContent = data.error || 'Failed to create show.';
+                    return;
+                }
+                msgEl.style.color = 'var(--success)';
+                msgEl.textContent = `Show created with ${data.seatsCreated} seats.`;
+                e.target.reset();
+                fetchShows();
+            } catch (err) {
+                msgEl.style.color = 'var(--accent-red)';
+                msgEl.textContent = 'Error creating show.';
+            }
+        });
+
+        async function fetchBookings() {
+            try {
+                const res = await authFetch(`${API_BASE}/bookings`);
+                const bookings = await res.json();
+                const tbody = document.getElementById('bookings-table-body');
+                if (!Array.isArray(bookings) || bookings.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="color: var(--text-secondary);">No bookings yet.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = bookings.map(b => `
+                    <tr>
+                        <td>${escapeHtml(b.ticketId || '-')}</td>
+                        <td>${escapeHtml(b.userDetails?.name || '-')}</td>
+                        <td>${escapeHtml((b.seats || []).join(', '))}</td>
+                        <td>₹${b.totalAmount ?? 0}</td>
+                        <td><span class="badge ${b.status === 'confirmed' ? 'confirmed' : 'pending'}">${escapeHtml(b.status)}</span></td>
+                        <td>${b.isUsed ? 'Scanned' : 'Unused'}</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error('Bookings fetch error:', err);
+            }
+        }
+
+        document.getElementById('refresh-stats').addEventListener('click', () => {
+            fetchReports();
+            fetchShows();
+            fetchBookings();
+        });
+    </script>
+</body>
+
+</html>
