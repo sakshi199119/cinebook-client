@@ -93,7 +93,7 @@ const sendBookingEmail = async (data) => {
                     <p style="font-size: 1.2rem; margin-bottom: 10px;"><b>Ticket ID:</b> <span style="color: #e50914;">${ticketId}</span></p>
                     ${base64Content ? '<img src="cid:ticketqr" alt="Ticket QR Code" style="width: 200px; height: 200px; margin: 10px 0;">' : ''}
                     <div style="text-align: left; margin-top: 15px; border-top: 1px solid #ddd; padding-top: 10px;">
-                        <p><b>Seats:</b> ${seats}</p>
+                        <p><b>Passes / Seats:</b> ${seats}</p>
                         <p><b>Show Time:</b> ${showTime}</p>
                         <p><b>Amount Paid:</b> ₹${totalAmount}</p>
                     </div>

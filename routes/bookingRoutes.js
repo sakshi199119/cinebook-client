@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const router = express.Router();
+const Movie = require('../models/Movie');
 const Seat = require('../models/Seat');
 const Show = require('../models/Show');
 const Booking = require('../models/Booking');
@@ -10,6 +11,7 @@ const QRCode = require('qrcode');
 const { sendBookingEmail } = require('../services/emailService');
 
 const MAX_SEATS_PER_BOOKING = 10;
+const MAX_PASSES_PER_BOOKING = 20;
 const LOCK_DURATION_MS = 7 * 60 * 1000; // 7 minutes
 
 const getRazorpayClient = () => {
@@ -58,6 +60,30 @@ const sortSeatNumbers = (seats) => {
     });
 };
 
+const ensureDefaultShow = async () => {
+    const count = await Show.countDocuments();
+    if (count > 0) return;
+
+    const movie = await Movie.create({
+        title: 'भव्य क्रिसमस महोत्सव 2026 पुणे',
+        description: 'रंगा रंग नागपुरी लाइव शो — One-Day Special Show',
+        language: 'Hindi / Nagpuri',
+        genre: ['Cultural', 'Live Show', 'Family']
+    });
+
+    await Show.create({
+        movieId: movie._id,
+        time: 'सुबह 10:00 से शाम 5:00 बजे तक',
+        date: new Date('2026-12-20T10:00:00+05:30'),
+        theatre: 'मोतीलाल गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार',
+        ticketPrice: 350,
+        passLabel: 'General Entry Pass',
+        allInclusive: true,
+        capacity: 10000,
+        bookedCount: 0
+    });
+};
+
 const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) => {
     const existing = await Booking.findOne({ razorpayOrderId }).populate({
         path: 'showId',
@@ -80,13 +106,14 @@ const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) 
     }
 
     const ticketId = existing.ticketId || 'CB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    const movieTitle = existing.showId?.movieId?.title || 'Movie Show';
+    const movieTitle = existing.showId?.movieId?.title || 'भव्य क्रिसमस महोत्सव 2026 पुणे';
     const showTime = existing.showId?.time || '';
 
     const qrData = JSON.stringify({
         ticketId,
         movie: movieTitle,
-        seats: existing.seats,
+        passes: existing.seats,
+        quantity: existing.quantity || 1,
         userName: existing.userDetails?.name || '',
         email: existing.userDetails?.email || '',
         amount: existing.totalAmount
@@ -115,10 +142,17 @@ const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) 
         };
     }
 
-    await Seat.updateMany(
+    const seatUpdateResult = await Seat.updateMany(
         { showId: existing.showId._id, seatNumber: { $in: existing.seats } },
         { status: 'booked', lockedBy: null, lockedUntil: null }
     );
+
+    if (!seatUpdateResult.matchedCount) {
+        await Show.updateOne(
+            { _id: existing.showId._id },
+            { $inc: { bookedCount: existing.quantity || 1 } }
+        );
+    }
 
     const emailSent = await sendBookingEmail({
         bookingId: confirmed._id,
@@ -155,17 +189,22 @@ router.get('/config', (req, res) => {
 // GET /api/bookings/shows - List available shows with movie & pricing details
 router.get('/shows', async (req, res) => {
     try {
+        await ensureDefaultShow();
         const shows = await Show.find().populate('movieId').sort({ date: 1, _id: 1 });
         const formatted = shows.map(show => ({
             showId: show._id,
-            movieTitle: show.movieId?.title || 'Movie Show',
+            movieTitle: show.movieId?.title || 'Show',
             description: show.movieId?.description || '',
             duration: show.movieId?.duration || null,
             language: show.movieId?.language || '',
             time: show.time,
             date: show.date,
             theatre: show.theatre || '',
-            ticketPrice: show.ticketPrice
+            ticketPrice: show.ticketPrice,
+            passLabel: show.passLabel || 'General Entry Pass',
+            allInclusive: show.allInclusive !== false,
+            capacity: show.capacity || 10000,
+            bookedCount: show.bookedCount || 0
         }));
         res.json(formatted);
     } catch (err) {
@@ -176,13 +215,16 @@ router.get('/shows', async (req, res) => {
 // GET /api/bookings/shows/default - Backward-compatible default show endpoint
 router.get('/shows/default', async (req, res) => {
     try {
+        await ensureDefaultShow();
         const show = await Show.findOne().populate('movieId');
-        if (!show) return res.status(404).json({ error: 'No shows found. Please create a show in admin or run seed script.' });
+        if (!show) return res.status(404).json({ error: 'No shows found.' });
         res.json({
             showId: show._id,
-            movieTitle: show.movieId?.title || 'Movie Show',
+            movieTitle: show.movieId?.title || 'Show',
             time: show.time,
-            ticketPrice: show.ticketPrice
+            ticketPrice: show.ticketPrice,
+            passLabel: show.passLabel || 'General Entry Pass',
+            allInclusive: show.allInclusive !== false
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -197,7 +239,7 @@ router.get('/show-by-time', async (req, res) => {
         if (!show) return res.status(404).json({ error: 'Show not found for this time.' });
         res.json({
             showId: show._id,
-            movieTitle: show.movieId?.title || 'Movie Show',
+            movieTitle: show.movieId?.title || 'Show',
             time: show.time,
             ticketPrice: show.ticketPrice
         });
@@ -235,7 +277,7 @@ router.get('/seats/:showId', async (req, res) => {
     }
 });
 
-// POST /api/bookings/lock-seats - Temporarily lock seats
+// POST /api/bookings/lock-seats - Temporarily lock seats (for seat-map shows)
 router.post('/lock-seats', async (req, res) => {
     try {
         const { showId, seatNumbers, userId } = req.body;
@@ -293,7 +335,7 @@ router.post('/lock-seats', async (req, res) => {
     }
 });
 
-// POST /api/bookings/create-order - Create Razorpay Order with server-computed pricing
+// POST /api/bookings/create-order - Create Razorpay Order (supports pass quantity or seat numbers)
 router.post('/create-order', async (req, res) => {
     try {
         const razorpay = getRazorpayClient();
@@ -301,27 +343,19 @@ router.post('/create-order', async (req, res) => {
             return res.status(500).json({ error: 'Payment gateway is not configured on the server.' });
         }
 
-        const { showId, seatNumbers, userId, userDetails, receipt } = req.body;
+        const { showId, seatNumbers, quantity, userId, userDetails, receipt } = req.body;
         if (!mongoose.Types.ObjectId.isValid(showId)) {
             return res.status(400).json({ error: 'Invalid showId.' });
         }
         if (!userId || typeof userId !== 'string') {
             return res.status(400).json({ error: 'Invalid userId.' });
         }
-        if (!Array.isArray(seatNumbers) || seatNumbers.length === 0) {
-            return res.status(400).json({ error: 'No seats specified.' });
-        }
-
-        const uniqueSeats = [...new Set(seatNumbers.map(s => String(s).trim()))].filter(Boolean);
-        if (uniqueSeats.length === 0 || uniqueSeats.length > MAX_SEATS_PER_BOOKING) {
-            return res.status(400).json({ error: `Invalid seat count (max ${MAX_SEATS_PER_BOOKING}).` });
-        }
 
         const name = userDetails?.name?.trim();
         const phone = userDetails?.phone?.trim();
         const email = userDetails?.email?.trim();
         if (!name || !phone || !email) {
-            return res.status(400).json({ error: 'Customer name, phone, and email are required.' });
+            return res.status(400).json({ error: 'Full Name, Phone Number, and Email Address are required.' });
         }
 
         const show = await Show.findById(showId);
@@ -329,28 +363,52 @@ router.post('/create-order', async (req, res) => {
             return res.status(404).json({ error: 'Show not found.' });
         }
 
-        const now = new Date();
-        const seats = await Seat.find({ showId, seatNumber: { $in: uniqueSeats } });
-        if (seats.length !== uniqueSeats.length) {
-            return res.status(400).json({ error: 'One or more selected seats do not exist.' });
+        let itemCount = 0;
+        let bookingLabels = [];
+
+        if (Array.isArray(seatNumbers) && seatNumbers.length > 0) {
+            const uniqueSeats = [...new Set(seatNumbers.map(s => String(s).trim()))].filter(Boolean);
+            if (uniqueSeats.length === 0 || uniqueSeats.length > MAX_SEATS_PER_BOOKING) {
+                return res.status(400).json({ error: `Invalid seat count (max ${MAX_SEATS_PER_BOOKING}).` });
+            }
+
+            const now = new Date();
+            const seats = await Seat.find({ showId, seatNumber: { $in: uniqueSeats } });
+            if (seats.length !== uniqueSeats.length) {
+                return res.status(400).json({ error: 'One or more selected seats do not exist.' });
+            }
+
+            const allLockedByUser = seats.every(
+                s => s.status === 'locked' && s.lockedBy === userId && s.lockedUntil && s.lockedUntil > now
+            );
+            if (!allLockedByUser) {
+                return res.status(409).json({ error: 'Your seat lock expired or seats were taken. Please re-select your seats.' });
+            }
+
+            const checkoutLockExpiry = new Date(now.getTime() + 10 * 60 * 1000);
+            await Seat.updateMany(
+                { showId, seatNumber: { $in: uniqueSeats }, lockedBy: userId, status: 'locked' },
+                { lockedUntil: checkoutLockExpiry }
+            );
+
+            itemCount = uniqueSeats.length;
+            bookingLabels = uniqueSeats;
+        } else {
+            const parsedQty = Number(quantity);
+            if (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > MAX_PASSES_PER_BOOKING) {
+                return res.status(400).json({ error: `Select between 1 and ${MAX_PASSES_PER_BOOKING} passes.` });
+            }
+
+            if (show.capacity && (show.bookedCount || 0) + parsedQty > show.capacity) {
+                return res.status(409).json({ error: 'Sorry, enough passes are no longer available for this show.' });
+            }
+
+            itemCount = parsedQty;
+            bookingLabels = [`${show.passLabel || 'General Entry Pass'} × ${parsedQty}`];
         }
 
-        const allLockedByUser = seats.every(
-            s => s.status === 'locked' && s.lockedBy === userId && s.lockedUntil && s.lockedUntil > now
-        );
-        if (!allLockedByUser) {
-            return res.status(409).json({ error: 'Your seat lock expired or seats were taken. Please re-select your seats.' });
-        }
-
-        // Extend seat lock during checkout window
-        const checkoutLockExpiry = new Date(now.getTime() + 10 * 60 * 1000);
-        await Seat.updateMany(
-            { showId, seatNumber: { $in: uniqueSeats }, lockedBy: userId, status: 'locked' },
-            { lockedUntil: checkoutLockExpiry }
-        );
-
-        const baseAmount = uniqueSeats.length * show.ticketPrice;
-        const gst = Math.round(baseAmount * getGstRate());
+        const baseAmount = itemCount * show.ticketPrice;
+        const gst = show.allInclusive ? 0 : Math.round(baseAmount * getGstRate());
         const totalAmount = baseAmount + gst;
         const amountInPaise = Math.round(totalAmount * 100);
 
@@ -365,14 +423,15 @@ router.post('/create-order', async (req, res) => {
             notes: {
                 showId: String(showId),
                 userId,
-                seats: uniqueSeats.join(',')
+                passes: bookingLabels.join(',')
             }
         });
 
         await Booking.create({
             showId,
             userId,
-            seats: uniqueSeats,
+            seats: bookingLabels,
+            quantity: itemCount,
             amount: baseAmount,
             gst,
             totalAmount,
@@ -387,7 +446,8 @@ router.post('/create-order', async (req, res) => {
             currency: order.currency,
             baseAmount,
             gst,
-            totalAmount
+            totalAmount,
+            quantity: itemCount
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

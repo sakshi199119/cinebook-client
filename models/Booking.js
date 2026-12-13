@@ -4,6 +4,7 @@ const BookingSchema = new mongoose.Schema({
     showId: { type: mongoose.Schema.Types.ObjectId, ref: 'Show', required: true },
     userId: { type: String, required: true }, // Or ObjectId if using User model
     seats: [String],
+    quantity: { type: Number, default: 1 },
     amount: { type: Number, required: true },
     gst: { type: Number, required: true },
     totalAmount: { type: Number, required: true },

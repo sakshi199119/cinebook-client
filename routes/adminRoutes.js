@@ -103,8 +103,8 @@ router.get('/shows', authAdmin, async (req, res) => {
         const shows = await Show.find().populate('movieId').sort({ date: 1, _id: 1 });
         const showsWithStats = await Promise.all(
             shows.map(async (show) => {
-                const totalSeats = await Seat.countDocuments({ showId: show._id });
-                const bookedSeats = await Seat.countDocuments({ showId: show._id, status: 'booked' });
+                const seatDocs = await Seat.countDocuments({ showId: show._id });
+                const bookedSeatDocs = await Seat.countDocuments({ showId: show._id, status: 'booked' });
                 return {
                     _id: show._id,
                     movieTitle: show.movieId?.title || 'Unknown',
@@ -112,8 +112,8 @@ router.get('/shows', authAdmin, async (req, res) => {
                     date: show.date,
                     theatre: show.theatre,
                     ticketPrice: show.ticketPrice,
-                    totalSeats,
-                    bookedSeats
+                    totalSeats: seatDocs > 0 ? seatDocs : (show.capacity || 10000),
+                    bookedSeats: seatDocs > 0 ? bookedSeatDocs : (show.bookedCount || 0)
                 };
             })
         );

@@ -2,11 +2,8 @@ const API_BASE_URL = (window.location.protocol === 'file:' || window.location.or
     ? 'http://localhost:5000/api/bookings'
     : '/api/bookings';
 
-let showsCatalog = [];
-let currentShowId = null;
-let currentSeatPrice = 250;
-let gstRate = 0.18;
-let razorpayKeyId = null;
+const MIN_QTY = 1;
+const MAX_QTY = 20;
 
 const generatedId = (typeof crypto !== 'undefined' && crypto.randomUUID)
     ? 'user_' + crypto.randomUUID()
@@ -14,19 +11,29 @@ const generatedId = (typeof crypto !== 'undefined' && crypto.randomUUID)
 const userId = localStorage.getItem('cinebook_userid') || generatedId;
 localStorage.setItem('cinebook_userid', userId);
 
+const state = {
+    qty: 1,
+    unitPrice: 350,
+    gstRate: 0.18,
+    allInclusive: true,
+    passLabel: 'General Entry Pass',
+    showId: null,
+    movieTitle: 'भव्य क्रिसमस महोत्सव 2026 पुणे',
+    showTime: 'सुबह 10:00 से शाम 5:00 बजे तक',
+    venue: 'मोतीलाल गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार',
+    razorpayKeyId: ''
+};
+
 document.addEventListener('DOMContentLoaded', () => {
-    const seatMap = document.getElementById('seat-map');
-    const selectedSeatsDisplay = document.getElementById('selected-seats-list');
-    const totalPriceDisplay = document.getElementById('total-price');
-    const showTimeSelect = document.getElementById('show-time');
-    const bookingForm = document.getElementById('booking-form');
-    const ticketModal = document.getElementById('ticket-modal');
-    const closeModalBtn = document.getElementById('close-modal');
-    const movieTitleEl = document.getElementById('movie-title');
+    const decrementBtn = document.getElementById('decrementBtn');
+    const incrementBtn = document.getElementById('incrementBtn');
+    const bookingForm = document.getElementById('bookingForm');
+    const errorBox = document.getElementById('formErrorBox');
+    const proceedBtn = document.getElementById('proceedBtn');
+    const proceedBtnText = document.getElementById('proceedBtnText');
+    const ticketModal = document.getElementById('ticketModal');
 
-    let selectedSeats = [];
-
-    async function initShow() {
+    async function initApp() {
         try {
             const [configRes, showsRes] = await Promise.all([
                 fetch(`${API_BASE_URL}/config`),
@@ -34,274 +41,178 @@ document.addEventListener('DOMContentLoaded', () => {
             ]);
 
             const configData = await configRes.json();
-            razorpayKeyId = configData.razorpayKeyId;
+            state.razorpayKeyId = configData.razorpayKeyId || '';
             if (typeof configData.gstRate === 'number') {
-                gstRate = configData.gstRate;
+                state.gstRate = configData.gstRate;
             }
 
             const shows = await showsRes.json();
-            if (!Array.isArray(shows) || shows.length === 0) {
-                movieTitleEl.textContent = 'NO SHOWS AVAILABLE';
-                showTimeSelect.innerHTML = '<option value="">No shows scheduled</option>';
-                seatMap.innerHTML = '<p style="grid-column: 1 / -1; color: #a0a0a5;">No active shows found. Please check back later.</p>';
-                return;
+            if (Array.isArray(shows) && shows.length > 0) {
+                const active = shows[0];
+                state.showId = active.showId;
+                state.unitPrice = Number(active.ticketPrice) || 350;
+                state.passLabel = active.passLabel || 'General Entry Pass';
+                state.allInclusive = active.allInclusive !== false;
+                state.movieTitle = active.movieTitle || state.movieTitle;
+                state.showTime = active.time || state.showTime;
+                state.venue = active.theatre || state.venue;
+
+                syncShowUI();
             }
-
-            showsCatalog = shows;
-            showTimeSelect.innerHTML = '';
-            shows.forEach(show => {
-                const opt = document.createElement('option');
-                opt.value = show.showId;
-                opt.textContent = `${show.time}${show.theatre ? ` (${show.theatre})` : ''} - ₹${show.ticketPrice}`;
-                showTimeSelect.appendChild(opt);
-            });
-
-            selectActiveShow(shows[0]);
         } catch (err) {
-            console.error('Failed to init show:', err);
-            alert('Failed to load show details. Please try again later.');
+            console.error('Failed to load show configuration:', err);
+        }
+        recalculateTotals();
+    }
+
+    function syncShowUI() {
+        const titleEl = document.getElementById('eventTitleHeading');
+        const heroTimeEl = document.getElementById('heroShowTime');
+        const schedTimeEl = document.getElementById('scheduleShowTime');
+        const heroVenueEl = document.getElementById('heroVenue');
+        const schedVenueEl = document.getElementById('scheduleVenue');
+        const passNameEl = document.getElementById('passTierName');
+        const unitLabelEl = document.getElementById('unitPriceLabel');
+
+        if (titleEl) titleEl.textContent = state.movieTitle;
+        if (heroTimeEl) heroTimeEl.textContent = state.showTime;
+        if (schedTimeEl) schedTimeEl.textContent = state.showTime;
+        if (heroVenueEl) heroVenueEl.textContent = state.venue;
+        if (schedVenueEl) schedVenueEl.textContent = state.venue;
+        if (passNameEl) passNameEl.textContent = state.passLabel;
+        if (unitLabelEl) {
+            const taxText = state.allInclusive ? 'All Inclusive' : '+ 18% GST';
+            unitLabelEl.innerHTML = `₹${state.unitPrice.toLocaleString('en-IN')} <span class="text-xs font-semibold text-slate-500">/ pass (${taxText})</span>`;
         }
     }
 
-    function selectActiveShow(show) {
-        currentShowId = show.showId;
-        currentSeatPrice = Number(show.ticketPrice) || 250;
-        movieTitleEl.textContent = show.movieTitle || 'MOVIE SHOW';
-        selectedSeats = [];
-        updateSummary();
-        renderSeats();
+    function updateQuantity(delta) {
+        const nextQty = state.qty + delta;
+        if (nextQty < MIN_QTY || nextQty > MAX_QTY) return;
+
+        state.qty = nextQty;
+        document.getElementById('qty-general').textContent = state.qty;
+        decrementBtn.disabled = state.qty <= MIN_QTY;
+        incrementBtn.disabled = state.qty >= MAX_QTY;
+
+        recalculateTotals();
     }
 
-    async function renderSeats() {
-        if (!currentShowId) return;
+    function recalculateTotals() {
+        const baseAmount = state.qty * state.unitPrice;
+        const gstAmount = state.allInclusive ? 0 : Math.round(baseAmount * state.gstRate);
+        const totalAmount = baseAmount + gstAmount;
+        const formattedTotal = `₹${totalAmount.toLocaleString('en-IN')}`;
 
-        try {
-            const response = await fetch(`${API_BASE_URL}/seats/${currentShowId}`);
-            const seatData = await response.json();
+        const gstNote = state.allInclusive ? '' : ` (+ ₹${gstAmount} GST)`;
+        document.getElementById('summaryText').textContent = `${state.passLabel} × ${state.qty} @ ₹${state.unitPrice} each${gstNote}`;
+        document.getElementById('totalAmountDisplay').textContent = formattedTotal;
+        document.getElementById('btnPriceTag').textContent = `• ${formattedTotal}`;
 
-            seatMap.innerHTML = '';
-            if (!Array.isArray(seatData)) return;
-
-            seatData.forEach(data => {
-                const seat = document.createElement('div');
-                seat.classList.add('seat');
-                seat.dataset.seatNumber = data.seatNumber;
-                seat.textContent = data.seatNumber;
-                seat.title = `Seat ${data.seatNumber}`;
-
-                if (data.status === 'booked') {
-                    seat.classList.add('booked');
-                } else if (data.status === 'locked') {
-                    seat.classList.add('locked');
-                    seat.title = `Seat ${data.seatNumber} (Processing)`;
-                } else {
-                    seat.classList.add('available');
-                    if (selectedSeats.includes(data.seatNumber)) {
-                        seat.classList.add('selected');
-                    }
-                    seat.addEventListener('click', () => toggleSeat(seat, data.seatNumber));
-                }
-                seatMap.appendChild(seat);
-            });
-        } catch (err) {
-            console.error('Error fetching seats:', err);
-            alert('Failed to load seats. Please try again.');
-        }
+        return { baseAmount, gstAmount, totalAmount, qty: state.qty };
     }
 
-    function toggleSeat(seatElement, seatNumber) {
-        if (seatElement.classList.contains('selected')) {
-            seatElement.classList.remove('selected');
-            selectedSeats = selectedSeats.filter(id => id !== seatNumber);
-        } else {
-            if (selectedSeats.length >= 10) {
-                alert('You can select up to 10 seats per booking.');
-                return;
-            }
-            seatElement.classList.add('selected');
-            selectedSeats.push(seatNumber);
-        }
-        updateSummary();
+    function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.classList.remove('hidden');
+        errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    function updateSummary() {
-        const basePrice = selectedSeats.length * currentSeatPrice;
-        const gstAmount = Math.round(basePrice * gstRate);
-        const totalPrice = basePrice + gstAmount;
-
-        selectedSeatsDisplay.textContent = selectedSeats.length > 0 ? selectedSeats.join(', ') : 'None';
-        document.getElementById('base-price').textContent = `₹${basePrice}`;
-        document.getElementById('gst-amount').textContent = `₹${gstAmount}`;
-        totalPriceDisplay.textContent = `₹${totalPrice}`;
+    function hideError() {
+        errorBox.classList.add('hidden');
     }
 
-    showTimeSelect.addEventListener('change', () => {
-        const chosen = showsCatalog.find(s => s.showId === showTimeSelect.value);
-        if (chosen) {
-            selectActiveShow(chosen);
-        }
-    });
+    function setLoading(isLoading) {
+        proceedBtn.disabled = isLoading;
+        proceedBtnText.textContent = isLoading ? 'PROCESSING...' : 'PROCEED TO PAYMENT';
+    }
 
-    // Step 1 -> Step 2: Lock Seats
+    decrementBtn.addEventListener('click', () => updateQuantity(-1));
+    incrementBtn.addEventListener('click', () => updateQuantity(1));
+
     bookingForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        hideError();
 
-        if (!currentShowId) {
-            alert('No active show selected.');
+        const fullName = document.getElementById('fullName').value.trim();
+        const phoneNumber = document.getElementById('phoneNumber').value.trim();
+        const emailAddress = document.getElementById('emailAddress').value.trim();
+
+        if (!fullName || !phoneNumber || !emailAddress) {
+            showError('Please fill in your Full Name, Phone Number, and Email Address.');
             return;
         }
-        if (selectedSeats.length === 0) {
-            alert('Please select at least one seat.');
+        if (!state.showId) {
+            showError('Show is still loading or unavailable. Please refresh the page.');
+            return;
+        }
+        if (!state.razorpayKeyId) {
+            showError('Payment gateway is not configured yet. Please contact the organizer.');
             return;
         }
 
-        try {
-            const response = await fetch(`${API_BASE_URL}/lock-seats`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    showId: currentShowId,
-                    seatNumbers: selectedSeats,
-                    userId
-                })
-            });
+        const userDetails = { name: fullName, phone: phoneNumber, email: emailAddress };
+        const { qty } = recalculateTotals();
 
-            if (!response.ok) {
-                const err = await response.json();
-                alert(err.error || 'Failed to lock seats. They might have been taken.');
-                selectedSeats = [];
-                updateSummary();
-                renderSeats();
-                return;
-            }
-
-            document.getElementById('summary-movie-title').textContent = movieTitleEl.textContent;
-            document.getElementById('summary-seats').textContent = selectedSeats.join(', ');
-            document.getElementById('summary-total-amount').textContent = totalPriceDisplay.textContent;
-
-            const step1 = document.getElementById('booking-step-1');
-            const step2 = document.getElementById('booking-step-2');
-
-            step1.classList.add('hidden');
-            step2.classList.remove('hidden');
-            step2.classList.add('slide-in');
-
-            if (window.lucide) lucide.createIcons();
-        } catch (err) {
-            alert('Server error while locking seats.');
-            console.error('Lock seats error:', err);
-        }
-    });
-
-    // Step 2 -> Step 1: Unlock Seats
-    document.getElementById('back-to-form').addEventListener('click', async () => {
-        try {
-            await fetch(`${API_BASE_URL}/unlock-seats`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    showId: currentShowId,
-                    seatNumbers: selectedSeats,
-                    userId
-                })
-            });
-        } catch (err) {
-            console.error('Error unlocking seats:', err);
-        }
-
-        const step1 = document.getElementById('booking-step-1');
-        const step2 = document.getElementById('booking-step-2');
-
-        step2.classList.add('hidden');
-        step2.classList.remove('slide-in');
-        step1.classList.remove('hidden');
-        step1.classList.add('slide-in');
-
-        renderSeats();
-    });
-
-    // Step 2 -> Payment (Razorpay)
-    document.getElementById('confirm-payment').addEventListener('click', async () => {
-        const userDetails = {
-            name: document.getElementById('user-name').value.trim(),
-            phone: document.getElementById('user-phone').value.trim(),
-            email: document.getElementById('user-email').value.trim()
-        };
+        setLoading(true);
 
         try {
             const orderRes = await fetch(`${API_BASE_URL}/create-order`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    showId: currentShowId,
-                    seatNumbers: selectedSeats,
+                    showId: state.showId,
+                    quantity: qty,
                     userId,
                     userDetails,
-                    receipt: 'receipt_' + Date.now()
+                    receipt: `jskm_${Date.now()}`
                 })
             });
-            const order = await orderRes.json();
 
+            const order = await orderRes.json();
             if (!orderRes.ok || order.error) {
-                alert(order.error || 'Could not initiate payment order.');
-                renderSeats();
+                showError(order.error || 'Could not initiate payment order.');
+                setLoading(false);
                 return;
             }
 
             const options = {
-                key: razorpayKeyId,
+                key: state.razorpayKeyId,
                 amount: order.amount,
                 currency: order.currency || 'INR',
-                name: 'Cinebook',
-                description: 'Movie Ticket Booking',
+                name: 'JSKM Live Show',
+                description: `${state.passLabel} × ${qty}`,
                 order_id: order.id,
                 handler: async function (response) {
-                    await confirmBookingOnBackend(response, order.totalAmount);
+                    await confirmBookingOnBackend(response, userDetails, qty, order.totalAmount);
                 },
                 prefill: {
-                    name: userDetails.name,
-                    email: userDetails.email,
-                    contact: userDetails.phone
+                    name: fullName,
+                    email: emailAddress,
+                    contact: phoneNumber
                 },
                 theme: { color: '#e50914' },
                 modal: {
                     ondismiss: function () {
-                        unlockSeatsOnPaymentFailure();
+                        setLoading(false);
                     }
                 }
             };
 
             const rzp = new Razorpay(options);
             rzp.on('payment.failed', function (response) {
-                alert(response.error?.description || 'Payment failed.');
-                unlockSeatsOnPaymentFailure();
+                showError(response.error?.description || 'Payment failed. Please try again.');
+                setLoading(false);
             });
-
             rzp.open();
         } catch (err) {
-            alert('Failed to initiate payment. Please try again.');
-            console.error('Create order or Razorpay init error:', err);
+            console.error('Order initiation error:', err);
+            showError('Server connection error. Please try again.');
+            setLoading(false);
         }
     });
 
-    async function unlockSeatsOnPaymentFailure() {
-        try {
-            await fetch(`${API_BASE_URL}/unlock-seats`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    showId: currentShowId,
-                    seatNumbers: selectedSeats,
-                    userId
-                })
-            });
-            renderSeats();
-        } catch (err) {
-            console.error('Error unlocking seats on failure:', err);
-        }
-    }
-
-    async function confirmBookingOnBackend(paymentResponse, totalAmount) {
+    async function confirmBookingOnBackend(paymentResponse, userDetails, qty, totalAmount) {
         try {
             const res = await fetch(`${API_BASE_URL}/confirm-booking`, {
                 method: 'POST',
@@ -315,65 +226,98 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const data = await res.json();
             if (!res.ok || data.error) {
-                alert(data.error || 'Booking confirmation failed.');
+                showError(data.error || 'Payment succeeded, but booking confirmation failed. Contact helpline with your Payment ID.');
+                setLoading(false);
                 return;
             }
 
-            const activeShow = showsCatalog.find(s => s.showId === currentShowId);
-            displayTicket({
-                id: data.bookingId,
+            openTicketModal({
                 ticketId: data.ticketId,
                 qrCode: data.qrCode,
-                movie: movieTitleEl.textContent,
-                time: activeShow ? activeShow.time : '',
-                seats: [...selectedSeats],
-                amount: totalAmount
+                name: userDetails.name,
+                qty,
+                totalAmount
             });
 
-            selectedSeats = [];
-            updateSummary();
-            renderSeats();
             bookingForm.reset();
-
-            const step1 = document.getElementById('booking-step-1');
-            const step2 = document.getElementById('booking-step-2');
-            step2.classList.add('hidden');
-            step2.classList.remove('slide-in');
-            step1.classList.remove('hidden');
+            state.qty = 1;
+            document.getElementById('qty-general').textContent = '1';
+            decrementBtn.disabled = true;
+            incrementBtn.disabled = false;
+            recalculateTotals();
         } catch (err) {
-            alert('Error confirming booking record.');
-            console.error('Confirm booking API error:', err);
+            console.error('Confirm booking error:', err);
+            showError('Error confirming booking. Please contact support if amount was debited.');
+        } finally {
+            setLoading(false);
         }
     }
 
-    function displayTicket(data) {
-        document.getElementById('booking-id-display').textContent = `ID: ${data.ticketId}`;
-        document.getElementById('ticket-movie-title').textContent = data.movie;
-        document.getElementById('ticket-show-time').textContent = data.time;
-        document.getElementById('ticket-seats').textContent = data.seats.join(', ');
-        document.getElementById('ticket-amount').textContent = `₹${data.amount}`;
+    function openTicketModal({ ticketId, qrCode, name, qty, totalAmount }) {
+        document.getElementById('modalShowTitle').textContent = state.movieTitle;
+        document.getElementById('modalName').textContent = name;
+        document.getElementById('modalBookingId').textContent = ticketId;
+        document.getElementById('modalTime').textContent = state.showTime;
+        document.getElementById('modalVenue').textContent = state.venue;
+        document.getElementById('modalPasses').textContent = `${state.passLabel} × ${qty}`;
+        document.getElementById('modalPaid').textContent = `₹${Number(totalAmount).toLocaleString('en-IN')}`;
 
-        const qrContainer = document.getElementById('ticket-qr');
+        const qrContainer = document.getElementById('modalQrContainer');
         qrContainer.innerHTML = '';
-        if (data.qrCode) {
+        if (qrCode) {
             const img = document.createElement('img');
-            img.src = data.qrCode;
-            img.style.width = '100%';
+            img.src = qrCode;
+            img.alt = `Ticket QR ${ticketId}`;
+            img.className = 'w-full h-full object-contain';
             qrContainer.appendChild(img);
-        } else {
-            new QRCode(qrContainer, {
-                text: `BookingID:${data.ticketId}|Movie:${data.movie}|Seats:${data.seats.join(',')}`,
-                width: 120,
-                height: 120
-            });
         }
 
         ticketModal.classList.remove('hidden');
+        ticketModal.classList.add('flex');
     }
 
-    closeModalBtn.addEventListener('click', () => {
+    function closeTicketModal() {
         ticketModal.classList.add('hidden');
+        ticketModal.classList.remove('flex');
+    }
+
+    document.getElementById('closeModalX').addEventListener('click', closeTicketModal);
+    document.getElementById('closeModalDone').addEventListener('click', closeTicketModal);
+
+    ticketModal.addEventListener('click', (e) => {
+        if (e.target.id === 'ticketModal') {
+            closeTicketModal();
+        }
     });
 
-    initShow();
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+        const name = document.getElementById('modalName').textContent;
+        const bookingId = document.getElementById('modalBookingId').textContent;
+        const passes = document.getElementById('modalPasses').textContent;
+        const paid = document.getElementById('modalPaid').textContent;
+
+        const textToCopy = `JSKM Live Show E-Ticket\nEvent: ${state.movieTitle}\nBooking ID: ${bookingId}\nName: ${name}\nDate: 20 दिसम्बर 2026, रविवार\nTime: ${state.showTime}\nVenue: ${state.venue}\nPasses: ${passes}\nPaid: ${paid}`;
+
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(textToCopy);
+            } else {
+                const tempInput = document.createElement('textarea');
+                tempInput.value = textToCopy;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                document.execCommand('copy');
+                document.body.removeChild(tempInput);
+            }
+            const copyBtn = document.getElementById('copyBtn');
+            copyBtn.textContent = 'Copied ✓';
+            setTimeout(() => {
+                copyBtn.textContent = 'Copy Pass Info';
+            }, 2000);
+        } catch (err) {
+            console.error('Copy failed:', err);
+        }
+    });
+
+    initApp();
 });

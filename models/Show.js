@@ -5,7 +5,11 @@ const ShowSchema = new mongoose.Schema({
     time: { type: String, required: true }, // e.g., "10:00 AM"
     date: { type: Date, required: true },
     theatre: String,
-    ticketPrice: { type: Number, required: true, default: 250 }
+    ticketPrice: { type: Number, required: true, default: 350 },
+    passLabel: { type: String, default: 'General Entry Pass' },
+    allInclusive: { type: Boolean, default: true },
+    capacity: { type: Number, default: 10000 },
+    bookedCount: { type: Number, default: 0 }
 });
 
 module.exports = mongoose.model('Show', ShowSchema);
