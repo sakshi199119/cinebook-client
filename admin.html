@@ -387,28 +387,10 @@
             </div>
         </div>
 
-        <!-- Show Management (Admin Only) -->
+        <!-- Show Price & Gate Scanner Accounts (Admin Only) -->
         <div class="grid admin-only">
-            <div class="card">
-                <h3><i data-lucide="film"></i> Add Show</h3>
-                <form id="create-show-form">
-                    <input type="text" id="show-movie-title" placeholder="Event / Movie Title" required>
-                    <div class="inline-form-row">
-                        <input type="text" id="show-time-input" placeholder="Time (e.g. 07:00 PM)" required>
-                        <input type="number" id="show-price-input" placeholder="Ticket Price (₹)" min="1" required>
-                    </div>
-                    <div class="inline-form-row">
-                        <input type="text" id="show-theatre-input" placeholder="Venue / Ground" value="Main Venue">
-                        <input type="date" id="show-date-input">
-                    </div>
-                    <input type="number" id="show-capacity-input" placeholder="Max Passes / Capacity (default 10000)" min="1" value="10000">
-                    <button type="submit">Create Show</button>
-                </form>
-                <p id="show-create-msg" style="font-size: 0.85rem; margin-top: 0.8rem; color: var(--text-secondary);"></p>
-            </div>
-
             <div class="card" style="overflow-x: auto;">
-                <h3><i data-lucide="calendar"></i> Active Shows</h3>
+                <h3><i data-lucide="calendar"></i> Active Show &amp; Ticket Price</h3>
                 <table class="list-table">
                     <thead>
                         <tr>
@@ -416,32 +398,12 @@
                             <th>Time</th>
                             <th>Price</th>
                             <th>Booked</th>
-                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody id="shows-table-body">
-                        <tr><td colspan="5" style="color: var(--text-secondary);">Loading shows...</td></tr>
+                        <tr><td colspan="4" style="color: var(--text-secondary);">Loading shows...</td></tr>
                     </tbody>
                 </table>
-            </div>
-        </div>
-
-        <!-- Gate Scanner Staff Management (Admin Only) -->
-        <div class="grid admin-only">
-            <div class="card">
-                <h3><i data-lucide="shield-check"></i> Add Gate Scanner Login</h3>
-                <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
-                    Create separate logins for each entry gate (e.g. Gate 1, Gate 2, Gate 3). Gate staff can only scan tickets—they cannot see revenue or edit prices.
-                </p>
-                <form id="create-staff-form">
-                    <input type="text" id="staff-gate-input" placeholder="Gate Name (e.g. Gate 1)" required>
-                    <div class="inline-form-row">
-                        <input type="text" id="staff-user-input" placeholder="Username (e.g. gate1)" required>
-                        <input type="password" id="staff-pass-input" placeholder="Password (min 6 chars)" minlength="6" required>
-                    </div>
-                    <button type="submit">Create Gate Login</button>
-                </form>
-                <p id="staff-create-msg" style="font-size: 0.85rem; margin-top: 0.8rem; color: var(--text-secondary);"></p>
             </div>
 
             <div class="card" style="overflow-x: auto;">
@@ -762,7 +724,7 @@
                 const shows = await res.json();
                 const tbody = document.getElementById('shows-table-body');
                 if (!Array.isArray(shows) || shows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="color: var(--text-secondary);">No shows created yet.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="4" style="color: var(--text-secondary);">No shows found.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = shows.map(show => `
@@ -779,9 +741,6 @@
                             </div>
                         </td>
                         <td>${show.bookedSeats}/${show.totalSeats}</td>
-                        <td>
-                            <button class="btn-danger-sm" onclick="deleteShow('${show._id}')">Delete</button>
-                        </td>
                     </tr>
                 `).join('');
             } catch (err) {
@@ -823,63 +782,13 @@
             }
         }
 
-        async function deleteShow(showId) {
-            if (!confirm('Delete this show and its seats?')) return;
-            try {
-                const res = await authFetch(`${API_BASE}/shows/${showId}`, { method: 'DELETE' });
-                const data = await res.json();
-                if (!res.ok) {
-                    alert(data.error || 'Could not delete show.');
-                    return;
-                }
-                fetchShows();
-            } catch (err) {
-                console.error('Delete show error:', err);
-            }
-        }
-
-        document.getElementById('create-show-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const msgEl = document.getElementById('show-create-msg');
-            msgEl.textContent = 'Creating show...';
-
-            try {
-                const res = await authFetch(`${API_BASE}/shows`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        movieTitle: document.getElementById('show-movie-title').value,
-                        time: document.getElementById('show-time-input').value,
-                        ticketPrice: Number(document.getElementById('show-price-input').value),
-                        theatre: document.getElementById('show-theatre-input').value,
-                        date: document.getElementById('show-date-input').value || undefined,
-                        capacity: Number(document.getElementById('show-capacity-input').value) || 10000,
-                        passMode: true
-                    })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    msgEl.style.color = 'var(--accent-red)';
-                    msgEl.textContent = data.error || 'Failed to create show.';
-                    return;
-                }
-                msgEl.style.color = 'var(--success)';
-                msgEl.textContent = 'Show created successfully.';
-                e.target.reset();
-                fetchShows();
-            } catch (err) {
-                msgEl.style.color = 'var(--accent-red)';
-                msgEl.textContent = 'Error creating show.';
-            }
-        });
-
         async function fetchStaff() {
             try {
                 const res = await authFetch(`${API_BASE}/staff`);
                 const staffList = await res.json();
                 const tbody = document.getElementById('staff-table-body');
                 if (!Array.isArray(staffList) || staffList.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="4" style="color: var(--text-secondary);">No gate accounts yet. Add Gate 1, Gate 2, Gate 3 on the left.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="4" style="color: var(--text-secondary);">No gate accounts found.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = staffList.map(s => `
@@ -894,7 +803,6 @@
                                 onclick="resetStaffPassword('${s._id}', '${escapeHtml(s.username)}')">Reset Pass</button>
                             <button class="btn-danger-sm" style="background:rgba(255,255,255,0.08); border-color:var(--glass-border);"
                                 onclick="toggleStaff('${s._id}', ${!s.active})">${s.active ? 'Disable' : 'Enable'}</button>
-                            <button class="btn-danger-sm" onclick="deleteStaff('${s._id}')">Delete</button>
                         </td>
                     </tr>
                 `).join('');
@@ -902,37 +810,6 @@
                 console.error('Staff fetch error:', err);
             }
         }
-
-        document.getElementById('create-staff-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const msgEl = document.getElementById('staff-create-msg');
-            msgEl.textContent = 'Creating gate account...';
-
-            try {
-                const res = await authFetch(`${API_BASE}/staff`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        gateName: document.getElementById('staff-gate-input').value,
-                        username: document.getElementById('staff-user-input').value,
-                        password: document.getElementById('staff-pass-input').value
-                    })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    msgEl.style.color = 'var(--accent-red)';
-                    msgEl.textContent = data.error || 'Failed to create gate account.';
-                    return;
-                }
-                msgEl.style.color = 'var(--success)';
-                msgEl.textContent = `Gate account '${data.username}' (${data.gateName}) created.`;
-                e.target.reset();
-                fetchStaff();
-            } catch (err) {
-                msgEl.style.color = 'var(--accent-red)';
-                msgEl.textContent = 'Error creating gate account.';
-            }
-        });
 
         async function resetStaffPassword(id, username) {
             const newPassword = prompt(`Enter new password for ${username} (min 6 characters):`);
@@ -968,16 +845,6 @@
                 fetchStaff();
             } catch (err) {
                 console.error('Toggle staff error:', err);
-            }
-        }
-
-        async function deleteStaff(id) {
-            if (!confirm('Delete this gate scanner login?')) return;
-            try {
-                await authFetch(`${API_BASE}/staff/${id}`, { method: 'DELETE' });
-                fetchStaff();
-            } catch (err) {
-                console.error('Delete staff error:', err);
             }
         }
 
