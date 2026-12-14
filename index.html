@@ -129,9 +129,103 @@
                         onerror="this.onerror=null; this.src='https://placehold.co/900x1200/1e1b4b/facc15?text=%E0%A4%AD%E0%A4%B5%E0%A5%8D%E0%A4%AF+%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%B8%E0%A4%AE%E0%A4%B8+%E0%A4%AE%E0%A4%B9%E0%A5%8B%E0%A4%A4%E0%A5%8D%E0%A4%B8%E0%A4%B5+2026+%E0%A4%AA%E0%A5%81%E0%A4%A3%E0%A5%87';" />
                 </div>
 
-                <!-- Event Overview Column -->
+                <!-- Right Column: Booking at Top, Event Title & Intro Under It -->
                 <div
-                    class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-white via-blue-50/40 to-amber-50/40">
+                    class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-white via-blue-50/40 to-amber-50/40 space-y-6">
+
+                    <!-- Inline Booking Workflow (At Top) -->
+                    <form id="bookingForm" novalidate class="border-b border-slate-200/80 pb-6">
+                        <!-- Step 1: Select Passes -->
+                        <div id="selectPassesSection" class="space-y-3.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Book
+                                    Passes / Select Seats</h3>
+                                <span
+                                    class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">Step
+                                    1 of 2</span>
+                            </div>
+
+                            <div
+                                class="bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-rose-50/70 border-2 border-amber-300/80 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
+                                <div>
+                                    <h4 id="passTierName" class="text-base font-extrabold text-slate-900">General Entry
+                                        Pass</h4>
+                                    <p id="unitPriceLabel" class="text-lg font-black text-[#e50914] mt-0.5">₹350 <span
+                                            class="text-[11px] font-semibold text-slate-500">/ pass (All
+                                            Inclusive)</span></p>
+                                </div>
+
+                                <div
+                                    class="flex items-center gap-2.5 bg-white px-2.5 py-1.5 rounded-xl border border-amber-200 shadow-xs shrink-0">
+                                    <button type="button" id="decrementBtn" aria-label="Decrease General Entry Pass"
+                                        disabled
+                                        class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-extrabold text-base flex items-center justify-center transition active:scale-95">&minus;</button>
+                                    <span id="qty-general"
+                                        class="w-7 text-center text-base font-black text-slate-900 select-none">1</span>
+                                    <button type="button" id="incrementBtn" aria-label="Increase General Entry Pass"
+                                        class="w-9 h-9 rounded-lg bg-gradient-to-r from-[#e50914] to-rose-600 hover:from-[#c80812] hover:to-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base flex items-center justify-center shadow-xs transition active:scale-95">+</button>
+                                </div>
+                            </div>
+
+                            <div
+                                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+                                <div>
+                                    <p id="summaryText" class="text-xs font-bold text-slate-700">General Entry Pass
+                                        &times; 1 @ ₹350 each</p>
+                                    <p class="text-xs text-slate-500 mt-0.5">Total Payable: <span
+                                            id="totalAmountDisplay"
+                                            class="text-base font-black text-emerald-700">₹350</span></p>
+                                </div>
+                                <button type="button" id="continueToDetailsBtn"
+                                    class="sm:w-auto w-full px-5 h-11 rounded-xl bg-gradient-to-r from-[#e50914] via-rose-600 to-orange-600 hover:from-[#c80812] hover:via-rose-700 hover:to-orange-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md shadow-rose-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0">
+                                    <span>Book Now</span>
+                                    <span id="continuePriceTag"
+                                        class="bg-black/20 px-2 py-0.5 rounded-md text-[11px] font-black">&bull;
+                                        ₹350</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: User Details (Opens after clicking Book Now) -->
+                        <div id="userDetailsSection"
+                            class="hidden space-y-3 bg-white p-4 rounded-2xl border-2 border-indigo-200 shadow-md">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Enter User Details
+                                </h3>
+                                <div class="flex items-center gap-2">
+                                    <span id="step2SummaryBadge"
+                                        class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">1
+                                        Pass &bull; ₹350</span>
+                                    <button type="button" id="backToPassesBtn"
+                                        class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-0.5 rounded-full transition cursor-pointer">
+                                        &larr; Change
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="formErrorBox"
+                                class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-xs text-rose-700 font-semibold">
+                                Please enter your details to continue.
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <input type="text" id="fullName" name="fullName" placeholder="Full Name" required
+                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                                <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="Phone Number" required
+                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                                <input type="email" id="emailAddress" name="emailAddress" placeholder="Email Address" required
+                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                                <button type="submit" id="proceedBtn"
+                                    class="w-full h-12 rounded-xl bg-gradient-to-r from-[#e50914] via-rose-600 to-orange-600 hover:from-[#c80812] hover:via-rose-700 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md shadow-rose-600/30 transition-all cursor-pointer flex items-center justify-center gap-2">
+                                    <span id="proceedBtnText">PROCEED TO PAYMENT</span>
+                                    <span id="btnPriceTag"
+                                        class="bg-black/20 px-2.5 py-0.5 rounded-md text-[11px] font-black">&bull; ₹350</span>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Event Title & Hindi Overview (Under Booking Section) -->
                     <div>
                         <div class="flex flex-wrap items-center gap-2 mb-3">
                             <span
@@ -149,92 +243,26 @@
                             भव्य क्रिसमस महोत्सव 2026 पुणे
                         </h2>
 
-                        <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 mb-5 text-sm text-slate-800 leading-relaxed space-y-2.5">
+                        <div
+                            class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 text-sm text-slate-800 leading-relaxed space-y-2.5">
                             <p class="font-bold text-slate-900">
-                                हम लेकर आ रहे हैं <span class="text-[#e50914] font-extrabold">&ldquo;अपनी मिट्टी की खुशबू&rdquo;</span> &mdash; एक शानदार लाइव म्यूज़िकल Show!
+                                हम लेकर आ रहे हैं <span class="text-[#e50914] font-extrabold">&ldquo;अपनी मिट्टी की
+                                    खुशबू&rdquo;</span> &mdash; एक शानदार लाइव म्यूज़िकल Show!
                             </p>
                             <p class="font-medium text-slate-700">
-                                मंच पर सुरों और मस्ती का जादू बिखेरने आ रहे हैं हमारे अपने चहेते सिंगर्स: <span class="font-bold text-indigo-900">नितेश कच्छप, संगीता कुमारी, गौरव कुमार, सूरज कुमार और दीपिका देवी।</span>
+                                मंच पर सुरों और मस्ती का जादू बिखेरने आ रहे हैं हमारे अपने चहेते सिंगर्स: <span
+                                    class="font-bold text-indigo-900">नितेश कच्छप, संगीता कुमारी, गौरव कुमार, सूरज कुमार और
+                                    दीपिका देवी।</span>
                             </p>
                             <p class="text-slate-700">
-                                यह संगीत, मस्ती और अपनों के साथ बिताए जाने वाले यादगार पलों का जश्न है। अपने दोस्तों व परिवार के साथ आज ही अपनी सीट पक्की करें और आइए, मिलकर इस Show को ऐतिहासिक बनाते हैं!
+                                यह संगीत, मस्ती और अपनों के साथ बिताए जाने वाले यादगार पलों का जश्न है। अपने दोस्तों व
+                                परिवार के साथ आज ही अपनी सीट पक्की करें और आइए, मिलकर इस Show को ऐतिहासिक बनाते हैं!
                             </p>
                         </div>
-
-                        <!-- Inline Booking Workflow (Replaces Date & Venue Pills in Top Hero) -->
-                        <form id="bookingForm" novalidate class="border-t border-slate-200/80 pt-4">
-                            <!-- Step 1: Select Passes -->
-                            <div id="selectPassesSection" class="space-y-3.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Book Passes / Select Seats</h3>
-                                    <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">Step 1 of 2</span>
-                                </div>
-
-                                <div class="bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-rose-50/70 border-2 border-amber-300/80 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
-                                    <div>
-                                        <h4 id="passTierName" class="text-base font-extrabold text-slate-900">General Entry Pass</h4>
-                                        <p id="unitPriceLabel" class="text-lg font-black text-[#e50914] mt-0.5">₹350 <span class="text-[11px] font-semibold text-slate-500">/ pass (All Inclusive)</span></p>
-                                    </div>
-
-                                    <div class="flex items-center gap-2.5 bg-white px-2.5 py-1.5 rounded-xl border border-amber-200 shadow-xs shrink-0">
-                                        <button type="button" id="decrementBtn" aria-label="Decrease General Entry Pass" disabled
-                                            class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-extrabold text-base flex items-center justify-center transition active:scale-95">&minus;</button>
-                                        <span id="qty-general" class="w-7 text-center text-base font-black text-slate-900 select-none">1</span>
-                                        <button type="button" id="incrementBtn" aria-label="Increase General Entry Pass"
-                                            class="w-9 h-9 rounded-lg bg-gradient-to-r from-[#e50914] to-rose-600 hover:from-[#c80812] hover:to-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base flex items-center justify-center shadow-xs transition active:scale-95">+</button>
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-                                    <div>
-                                        <p id="summaryText" class="text-xs font-bold text-slate-700">General Entry Pass &times; 1 @ ₹350 each</p>
-                                        <p class="text-xs text-slate-500 mt-0.5">Total Payable: <span id="totalAmountDisplay" class="text-base font-black text-emerald-700">₹350</span></p>
-                                    </div>
-                                    <button type="button" id="continueToDetailsBtn"
-                                        class="sm:w-auto w-full px-5 h-11 rounded-xl bg-gradient-to-r from-[#e50914] via-rose-600 to-orange-600 hover:from-[#c80812] hover:via-rose-700 hover:to-orange-700 active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md shadow-rose-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0">
-                                        <span>Book Now</span>
-                                        <span id="continuePriceTag" class="bg-black/20 px-2 py-0.5 rounded-md text-[11px] font-black">&bull; ₹350</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Step 2: User Details (Opens after clicking Book Now) -->
-                            <div id="userDetailsSection" class="hidden space-y-3 bg-white p-4 rounded-2xl border-2 border-indigo-200 shadow-md">
-                                <div class="flex items-center justify-between gap-2">
-                                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Enter User Details</h3>
-                                    <div class="flex items-center gap-2">
-                                        <span id="step2SummaryBadge" class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">1 Pass &bull; ₹350</span>
-                                        <button type="button" id="backToPassesBtn"
-                                            class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-0.5 rounded-full transition cursor-pointer">
-                                            &larr; Change
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div id="formErrorBox"
-                                    class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-xs text-rose-700 font-semibold">
-                                    Please enter your details to continue.
-                                </div>
-
-                                <div class="space-y-2.5">
-                                    <input type="text" id="fullName" name="fullName" placeholder="Full Name" required
-                                        class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
-                                    <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="Phone Number" required
-                                        class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
-                                    <input type="email" id="emailAddress" name="emailAddress" placeholder="Email Address" required
-                                        class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
-                                    <button type="submit" id="proceedBtn"
-                                        class="w-full h-12 rounded-xl bg-gradient-to-r from-[#e50914] via-rose-600 to-orange-600 hover:from-[#c80812] hover:via-rose-700 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md shadow-rose-600/30 transition-all cursor-pointer flex items-center justify-center gap-2">
-                                        <span id="proceedBtnText">PROCEED TO PAYMENT</span>
-                                        <span id="btnPriceTag" class="bg-black/20 px-2.5 py-0.5 rounded-md text-[11px] font-black">&bull; ₹350</span>
-                                    </button>
-                                </div>
-                            </div>
-                        </form>
                     </div>
 
                     <div
-                        class="mt-5 pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-600">
+                        class="pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-600">
                         <span class="font-medium">Booking Helpline:</span>
                         <span
                             class="font-extrabold text-slate-900 bg-amber-100 border border-amber-300 px-3 py-1 rounded-full tracking-wide">&#128222;
@@ -247,31 +275,38 @@
         <!-- Featured Singers Section (Above Show Schedule & Venue) -->
         <section class="bg-white border border-indigo-100 rounded-3xl p-6 sm:p-8 shadow-lg shadow-indigo-950/5 mb-8">
             <div class="flex items-center gap-3 mb-5">
-                <span class="w-1.5 h-7 bg-gradient-to-b from-[#e50914] via-amber-500 to-emerald-600 rounded-full"></span>
+                <span
+                    class="w-1.5 h-7 bg-gradient-to-b from-[#e50914] via-amber-500 to-emerald-600 rounded-full"></span>
                 <div>
-                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Star Singers (मुख्य कलाकार)</h3>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Star Singers (मुख्य
+                        कलाकार)</h3>
                     <p class="text-xs text-slate-500">लाइव मंच पर प्रस्तुति देने वाले हमारे चहेते सिंगर्स</p>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-                <div class="bg-gradient-to-br from-rose-50 to-amber-50 border border-rose-200/80 rounded-2xl p-4 text-center shadow-xs">
+                <div
+                    class="bg-gradient-to-br from-rose-50 to-amber-50 border border-rose-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">नितेश कच्छप</p>
                     <p class="text-[11px] font-semibold text-[#e50914] mt-0.5">Nitesh Kachchap</p>
                 </div>
-                <div class="bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200/80 rounded-2xl p-4 text-center shadow-xs">
+                <div
+                    class="bg-gradient-to-br from-amber-50 to-yellow-50 border border-amber-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">संगीता कुमारी</p>
                     <p class="text-[11px] font-semibold text-amber-700 mt-0.5">Sangita Kumari</p>
                 </div>
-                <div class="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 rounded-2xl p-4 text-center shadow-xs">
+                <div
+                    class="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">गौरव कुमार</p>
                     <p class="text-[11px] font-semibold text-blue-700 mt-0.5">Gaurav Kumar</p>
                 </div>
-                <div class="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-200/80 rounded-2xl p-4 text-center shadow-xs">
+                <div
+                    class="bg-gradient-to-br from-indigo-50 to-purple-50 border border-indigo-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">सूरज कुमार</p>
                     <p class="text-[11px] font-semibold text-indigo-700 mt-0.5">Suraj Kumar</p>
                 </div>
-                <div class="col-span-2 sm:col-span-1 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-4 text-center shadow-xs">
+                <div
+                    class="col-span-2 sm:col-span-1 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">दीपिका देवी</p>
                     <p class="text-[11px] font-semibold text-emerald-700 mt-0.5">Deepika Devi</p>
                 </div>
@@ -308,8 +343,7 @@
                 <div
                     class="bg-gradient-to-r from-emerald-50 to-teal-50/70 border border-emerald-200/80 rounded-2xl p-4 flex items-center justify-between gap-3">
                     <div>
-                        <span
-                            class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block mb-1">Event
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block mb-1">Event
                             Venue</span>
                         <p id="scheduleVenue" class="text-base font-extrabold text-slate-900 leading-snug">मोतीलाल
                             गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार</p>
@@ -321,8 +355,7 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
                     </div>
                 </div>
@@ -333,7 +366,9 @@
     <!-- Footer -->
     <footer class="border-t border-indigo-100 bg-white/80 mt-12 py-8 px-4 text-center text-xs text-slate-500">
         <p class="font-extrabold text-slate-800 mb-1">JHOLLYWOOD SANSKRITI KALA MANCH PVT. LTD. (JSKM)</p>
-        <p class="mb-3 font-semibold text-slate-600">Created &amp; Designed by <span class="text-slate-900 font-bold">creativecube3</span> &bull; <a href="tel:9999940280" class="text-blue-700 hover:underline">#9999940280</a></p>
+        <p class="mb-3 font-semibold text-slate-600">Created &amp; Designed by <span
+                class="text-slate-900 font-bold">creativecube3</span> &bull; <a href="tel:9999940280"
+                class="text-blue-700 hover:underline">#9999940280</a></p>
         <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-600">
             <a href="about.html" class="hover:text-[#e50914] transition">About Us</a>
             <a href="contact.html" class="hover:text-[#e50914] transition">Contact Us</a>
