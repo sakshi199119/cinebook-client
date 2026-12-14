@@ -32,6 +32,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const proceedBtn = document.getElementById('proceedBtn');
     const proceedBtnText = document.getElementById('proceedBtnText');
     const ticketModal = document.getElementById('ticketModal');
+    const selectPassesSection = document.getElementById('selectPassesSection');
+    const userDetailsSection = document.getElementById('userDetailsSection');
+    const continueToDetailsBtn = document.getElementById('continueToDetailsBtn');
+    const backToPassesBtn = document.getElementById('backToPassesBtn');
 
     async function initApp() {
         try {
@@ -108,6 +112,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('summaryText').textContent = `${state.passLabel} × ${state.qty} @ ₹${state.unitPrice} each${gstNote}`;
         document.getElementById('totalAmountDisplay').textContent = formattedTotal;
         document.getElementById('btnPriceTag').textContent = `• ${formattedTotal}`;
+        const continueTag = document.getElementById('continuePriceTag');
+        if (continueTag) continueTag.textContent = `• ${formattedTotal}`;
+        const step2Badge = document.getElementById('step2SummaryBadge');
+        if (step2Badge) step2Badge.textContent = `${state.qty} ${state.qty === 1 ? 'Pass' : 'Passes'} • ${formattedTotal}`;
 
         return { baseAmount, gstAmount, totalAmount, qty: state.qty };
     }
@@ -129,6 +137,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     decrementBtn.addEventListener('click', () => updateQuantity(-1));
     incrementBtn.addEventListener('click', () => updateQuantity(1));
+
+    if (continueToDetailsBtn) {
+        continueToDetailsBtn.addEventListener('click', () => {
+            recalculateTotals();
+            selectPassesSection.classList.add('hidden');
+            userDetailsSection.classList.remove('hidden');
+            userDetailsSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.getElementById('fullName')?.focus();
+        });
+    }
+
+    if (backToPassesBtn) {
+        backToPassesBtn.addEventListener('click', () => {
+            hideError();
+            userDetailsSection.classList.add('hidden');
+            selectPassesSection.classList.remove('hidden');
+            selectPassesSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+    }
 
     bookingForm.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -245,6 +272,8 @@ document.addEventListener('DOMContentLoaded', () => {
             decrementBtn.disabled = true;
             incrementBtn.disabled = false;
             recalculateTotals();
+            userDetailsSection.classList.add('hidden');
+            selectPassesSection.classList.remove('hidden');
         } catch (err) {
             console.error('Confirm booking error:', err);
             showError('Error confirming booking. Please contact support if amount was debited.');
