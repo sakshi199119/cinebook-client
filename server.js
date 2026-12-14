@@ -97,8 +97,12 @@ app.get('/health', (req, res) => {
     });
 });
 
-// Serve Admin Dashboard
+// Serve Admin Dashboard & Gate Scanner
 app.get('/admin', (req, res) => {
+    res.sendFile(path.join(__dirname, 'admin.html'));
+});
+
+app.get('/scanner', (req, res) => {
     res.sendFile(path.join(__dirname, 'admin.html'));
 });
 

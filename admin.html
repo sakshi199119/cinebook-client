@@ -303,17 +303,36 @@
 <body>
     <div id="login-overlay">
         <div class="card login-box">
-            <h1 style="text-align: center; margin-bottom: 0.5rem;">Admin &amp; Gate Login</h1>
-            <p style="text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.75rem;">
-                Sign in as Admin or Gate Scanner Staff
+            <h1 id="login-title" style="text-align: center; margin-bottom: 0.5rem;">Admin &amp; Gate Login</h1>
+            <p id="login-subtitle" style="text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.75rem;">
+                Sign in with your Admin or Gate credentials
             </p>
             <form id="login-form">
-                <input type="text" id="admin-user" placeholder="Username (e.g. jskmadmin or gate1)" required>
+                <input type="text" id="admin-user" placeholder="Username" required>
                 <input type="password" id="admin-pass" placeholder="Password" required>
                 <button type="submit" id="login-btn">Login</button>
             </form>
             <p id="login-error"
                 style="color: var(--accent-red); font-size: 0.85rem; margin-top: 1rem; text-align: center;"></p>
+        </div>
+    </div>
+
+    <!-- Gate Login Modal (when switching from Admin dashboard into a Gate Scanner) -->
+    <div id="gate-login-modal" class="hidden" style="position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1001; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+        <div class="card login-box">
+            <h2 id="gate-modal-title" style="color: var(--accent-red); text-align: center; margin-bottom: 0.5rem;">Gate Scanner Login</h2>
+            <p style="text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1.5rem;">
+                Enter the username &amp; password assigned to this gate to open its QR scanner.
+            </p>
+            <form id="gate-login-form">
+                <input type="text" id="gate-user-input" placeholder="Gate Username (e.g. gate1)" required>
+                <input type="password" id="gate-pass-input" placeholder="Gate Password" required>
+                <div style="display: flex; gap: 0.75rem;">
+                    <button type="button" id="gate-modal-cancel" class="btn-secondary">Cancel</button>
+                    <button type="submit">Open QR Scanner</button>
+                </div>
+            </form>
+            <p id="gate-login-error" style="color: var(--accent-red); font-size: 0.85rem; margin-top: 1rem; text-align: center;"></p>
         </div>
     </div>
 
@@ -328,8 +347,8 @@
         </header>
 
         <div id="top-grid" class="grid">
-            <!-- Left: Scanner (Visible to both Admin and Gate Staff) -->
-            <div class="card">
+            <!-- Gate Scanner Card (Only shown when logged into a Gate Scanner account) -->
+            <div id="scanner-card" class="card scanner-only hidden">
                 <h3><i data-lucide="scan"></i> Ticket Scanner</h3>
                 <div id="reader"></div>
 
@@ -387,9 +406,32 @@
             </div>
         </div>
 
-        <!-- Show Price & Gate Scanner Accounts (Admin Only) -->
+        <!-- Gate Scanner Accounts (Admin Only - Read-Only + Launch Gate Login) -->
         <div class="grid admin-only">
-            <div class="card" style="overflow-x: auto;">
+            <div class="card" style="overflow-x: auto; grid-column: 1 / -1;">
+                <h3><i data-lucide="users"></i> Gate Scanner Accounts</h3>
+                <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
+                    Select a gate and enter its assigned username &amp; password to launch its QR scanner (or open <strong>/scanner</strong> directly on each gate phone).
+                </p>
+                <table class="list-table">
+                    <thead>
+                        <tr>
+                            <th>Gate</th>
+                            <th>Username</th>
+                            <th>Status</th>
+                            <th>Scanner</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staff-table-body">
+                        <tr><td colspan="4" style="color: var(--text-secondary);">Loading gate accounts...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Active Show & Ticket Price (Admin Only) -->
+        <div class="grid admin-only">
+            <div class="card" style="overflow-x: auto; grid-column: 1 / -1;">
                 <h3><i data-lucide="calendar"></i> Active Show &amp; Ticket Price</h3>
                 <table class="list-table">
                     <thead>
@@ -402,23 +444,6 @@
                     </thead>
                     <tbody id="shows-table-body">
                         <tr><td colspan="4" style="color: var(--text-secondary);">Loading shows...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="card" style="overflow-x: auto;">
-                <h3><i data-lucide="users"></i> Gate Scanner Accounts</h3>
-                <table class="list-table">
-                    <thead>
-                        <tr>
-                            <th>Gate</th>
-                            <th>Username</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="staff-table-body">
-                        <tr><td colspan="4" style="color: var(--text-secondary);">Loading gate accounts...</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -560,6 +585,11 @@
             }
         });
 
+        if (window.location.pathname.includes('/scanner')) {
+            document.getElementById('login-title').textContent = 'Gate Scanner Login';
+            document.getElementById('login-subtitle').textContent = 'Enter your Gate Username and Password to start scanning tickets';
+        }
+
         function applyRoleLayout() {
             const badge = document.getElementById('user-role-badge');
             badge.textContent = userGate ? `${userGate} (${userUsername})` : userUsername;
@@ -569,9 +599,13 @@
             document.querySelectorAll('.admin-only').forEach(el => {
                 el.classList.toggle('hidden', !isAdmin);
             });
-            document.getElementById('top-grid').classList.toggle('scanner-only-grid', !isAdmin);
+            document.querySelectorAll('.scanner-only').forEach(el => {
+                el.classList.toggle('hidden', isAdmin);
+            });
+            document.getElementById('top-grid').classList.toggle('scanner-only-grid', true);
         }
 
+        let scannerStarted = false;
         async function initDashboard() {
             try {
                 const meRes = await authFetch(`${API_BASE}/me`);
@@ -585,13 +619,14 @@
 
                 applyRoleLayout();
                 lucide.createIcons();
-                startScanner();
 
                 if (userRole === 'admin') {
                     fetchReports();
                     fetchShows();
                     fetchStaff();
                     fetchBookings();
+                } else {
+                    startScanner();
                 }
             } catch (err) {
                 console.warn('Dashboard init error:', err);
@@ -599,9 +634,13 @@
         }
 
         function startScanner() {
+            if (scannerStarted) return;
+            scannerStarted = true;
             const html5QrCode = new Html5Qrcode('reader');
             const config = { fps: 10, qrbox: { width: 250, height: 250 } };
-            html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess).catch(() => {});
+            html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess).catch(() => {
+                scannerStarted = false;
+            });
         }
 
         async function onScanSuccess(decodedText) {
@@ -796,13 +835,11 @@
                         <td>${escapeHtml(s.gateName)}</td>
                         <td>${escapeHtml(s.username)}</td>
                         <td>
-                            <span class="badge ${s.active ? 'confirmed' : 'pending'}">${s.active ? 'Active' : 'Disabled'}</span>
+                            <span class="badge confirmed">Active</span>
                         </td>
-                        <td style="display:flex; flex-wrap:wrap; gap:6px;">
+                        <td>
                             <button class="btn-danger-sm" style="background:rgba(46,204,113,0.18); border-color:var(--success);"
-                                onclick="resetStaffPassword('${s._id}', '${escapeHtml(s.username)}')">Reset Pass</button>
-                            <button class="btn-danger-sm" style="background:rgba(255,255,255,0.08); border-color:var(--glass-border);"
-                                onclick="toggleStaff('${s._id}', ${!s.active})">${s.active ? 'Disable' : 'Enable'}</button>
+                                onclick="openGateLoginModal('${escapeHtml(s.gateName)}')">Login &amp; Scan</button>
                         </td>
                     </tr>
                 `).join('');
@@ -811,42 +848,53 @@
             }
         }
 
-        async function resetStaffPassword(id, username) {
-            const newPassword = prompt(`Enter new password for ${username} (min 6 characters):`);
-            if (!newPassword) return;
-            if (newPassword.length < 6) {
-                alert('Password must be at least 6 characters.');
-                return;
-            }
-            try {
-                const res = await authFetch(`${API_BASE}/staff/${id}`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ password: newPassword })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    alert(data.error || 'Failed to update password.');
-                    return;
-                }
-                alert(`Password updated for ${username}.`);
-            } catch (err) {
-                console.error('Reset staff password error:', err);
-            }
+        function openGateLoginModal(gateName) {
+            document.getElementById('gate-modal-title').textContent = `${gateName} Scanner Login`;
+            document.getElementById('gate-user-input').value = '';
+            document.getElementById('gate-pass-input').value = '';
+            document.getElementById('gate-login-error').textContent = '';
+            document.getElementById('gate-login-modal').classList.remove('hidden');
         }
 
-        async function toggleStaff(id, nextActive) {
+        document.getElementById('gate-modal-cancel').addEventListener('click', () => {
+            document.getElementById('gate-login-modal').classList.add('hidden');
+        });
+
+        document.getElementById('gate-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('gate-user-input').value.trim();
+            const password = document.getElementById('gate-pass-input').value;
+            const errEl = document.getElementById('gate-login-error');
+            errEl.textContent = '';
+
             try {
-                await authFetch(`${API_BASE}/staff/${id}`, {
-                    method: 'PATCH',
+                const res = await fetch(`${API_BASE}/login`, {
+                    method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ active: nextActive })
+                    body: JSON.stringify({ username, password })
                 });
-                fetchStaff();
+                const data = await res.json();
+
+                if (!res.ok || !data.token || data.role !== 'scanner') {
+                    errEl.textContent = data.error || 'Invalid gate username or password.';
+                    return;
+                }
+
+                token = data.token;
+                userRole = data.role;
+                userGate = data.gateName;
+                userUsername = data.username;
+                localStorage.setItem('admin_token', token);
+                localStorage.setItem('admin_role', userRole);
+                localStorage.setItem('admin_gate', userGate);
+                localStorage.setItem('admin_username', userUsername);
+
+                document.getElementById('gate-login-modal').classList.add('hidden');
+                initDashboard();
             } catch (err) {
-                console.error('Toggle staff error:', err);
+                errEl.textContent = 'Connection error. Please try again.';
             }
-        }
+        });
 
         async function fetchBookings() {
             try {
