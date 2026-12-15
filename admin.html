@@ -351,6 +351,11 @@
             <div id="scanner-card" class="card scanner-only hidden">
                 <h3><i data-lucide="scan"></i> Ticket Scanner</h3>
                 <div id="reader"></div>
+                <div id="file-qr-reader" class="hidden"></div>
+                <p id="camera-status" style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.75rem; text-align: center;"></p>
+                <button id="retry-camera-btn" class="btn-secondary hidden" style="margin-top: 0.5rem; font-size: 0.85rem;">
+                    Start / Retry Camera
+                </button>
 
                 <div style="margin-top: 1.5rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
                     <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem;">Or enter Ticket ID manually / upload QR image:</p>
@@ -560,6 +565,10 @@
             document.getElementById('qr-input-file').value = '';
             document.getElementById('manual-ticket-id').value = '';
             clearDetails();
+            scanPaused = false;
+            if (cameraQrInstance && cameraQrInstance.getState && cameraQrInstance.getState() === 3) {
+                try { cameraQrInstance.resume(); } catch (e) {}
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
@@ -568,20 +577,36 @@
             if (ticketId) submitTicketScan(ticketId);
         });
 
+        document.getElementById('manual-ticket-id').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const ticketId = document.getElementById('manual-ticket-id').value.trim();
+                if (ticketId) submitTicketScan(ticketId);
+            }
+        });
+
         document.getElementById('upload-qr-btn').addEventListener('click', () => {
             document.getElementById('qr-input-file').click();
+        });
+
+        document.getElementById('retry-camera-btn').addEventListener('click', () => {
+            scannerStarted = false;
+            startScanner();
         });
 
         document.getElementById('qr-input-file').addEventListener('change', async (e) => {
             if (e.target.files.length === 0) return;
             const file = e.target.files[0];
-            const html5QrCode = new Html5Qrcode('reader');
+            const fileQr = new Html5Qrcode('file-qr-reader');
 
             try {
-                const decodedText = await html5QrCode.scanFile(file, true);
-                onScanSuccess(decodedText);
+                const decodedText = await fileQr.scanFile(file, false);
+                scanPaused = false;
+                onScanSuccess(decodedText, true);
             } catch (err) {
-                alert('Could not find a QR code in this image. Make sure the QR code is clear.');
+                alert('Could not find a QR code in this image. Make sure the QR code is clear and cropped cleanly.');
+            } finally {
+                try { fileQr.clear(); } catch (e) {}
             }
         });
 
@@ -606,6 +631,9 @@
         }
 
         let scannerStarted = false;
+        let scanPaused = false;
+        let cameraQrInstance = null;
+
         async function initDashboard() {
             try {
                 const meRes = await authFetch(`${API_BASE}/me`);
@@ -633,17 +661,47 @@
             }
         }
 
-        function startScanner() {
+        async function startScanner() {
             if (scannerStarted) return;
             scannerStarted = true;
-            const html5QrCode = new Html5Qrcode('reader');
-            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
-            html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess).catch(() => {
-                scannerStarted = false;
-            });
+            const statusEl = document.getElementById('camera-status');
+            const retryBtn = document.getElementById('retry-camera-btn');
+            statusEl.textContent = 'Starting camera...';
+            retryBtn.classList.add('hidden');
+
+            if (!cameraQrInstance) {
+                cameraQrInstance = new Html5Qrcode('reader');
+            }
+            const config = { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1.0 };
+
+            try {
+                await cameraQrInstance.start({ facingMode: 'environment' }, config, onScanSuccess);
+                statusEl.textContent = 'Camera ready — point at ticket QR code.';
+            } catch (envErr) {
+                try {
+                    const cameras = await Html5Qrcode.getCameras();
+                    if (!cameras || cameras.length === 0) {
+                        throw new Error('No camera found on this device. Use Upload QR Image or Verify ID below.');
+                    }
+                    const preferred = cameras[cameras.length - 1];
+                    await cameraQrInstance.start(preferred.id, config, onScanSuccess);
+                    statusEl.textContent = 'Camera ready — point at ticket QR code.';
+                } catch (camErr) {
+                    scannerStarted = false;
+                    statusEl.textContent = 'Camera unavailable: ' + (camErr?.message || 'Please allow camera permission or use Upload QR Image / Verify ID below.');
+                    retryBtn.classList.remove('hidden');
+                }
+            }
         }
 
-        async function onScanSuccess(decodedText) {
+        async function onScanSuccess(decodedText, fromFile = false) {
+            if (scanPaused && !fromFile) return;
+            scanPaused = true;
+
+            if (!fromFile && cameraQrInstance && cameraQrInstance.getState && cameraQrInstance.getState() === 2) {
+                try { cameraQrInstance.pause(true); } catch (e) {}
+            }
+
             let ticketId = decodedText.trim();
             try {
                 const parsed = JSON.parse(decodedText);
@@ -656,7 +714,7 @@
                     ticketId = decodedText.split('|')[0].trim();
                 }
             }
-            submitTicketScan(ticketId);
+            await submitTicketScan(ticketId);
         }
 
         async function submitTicketScan(ticketId) {
