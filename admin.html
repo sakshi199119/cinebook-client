@@ -350,6 +350,20 @@
             <!-- Gate Scanner Card (Only shown when logged into a Gate Scanner account) -->
             <div id="scanner-card" class="card scanner-only hidden">
                 <h3><i data-lucide="scan"></i> Ticket Scanner</h3>
+                <div id="scan-result" class="result-card" style="margin-top: 0; margin-bottom: 1.25rem;">
+                    <div id="res-status" class="result-header"></div>
+                    <div class="detail-row"><span class="detail-label">Ticket ID</span><span id="res-id"></span></div>
+                    <div class="detail-row"><span class="detail-label">User</span><span id="res-user"></span></div>
+                    <div class="detail-row"><span class="detail-label">Event / Movie</span><span id="res-movie"></span></div>
+                    <div class="detail-row"><span class="detail-label">Passes / Seats</span><span id="res-seats"></span></div>
+                    <div class="detail-row"><span class="detail-label">Amount</span><span id="res-amount"></span></div>
+                    <div id="res-scan-time" class="detail-row"><span class="detail-label">Scanned At</span><span id="res-time"></span></div>
+                    <div id="res-scan-by" class="detail-row"><span class="detail-label">Scanned By</span><span id="res-by"></span></div>
+                    <button id="scan-new-btn" class="btn-secondary" style="margin-top: 1.25rem; font-size: 0.9rem;">
+                        Scan Next Ticket
+                    </button>
+                </div>
+
                 <div id="reader"></div>
                 <div id="file-qr-reader" class="hidden"></div>
                 <p id="camera-status" style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.75rem; text-align: center;"></p>
@@ -367,20 +381,6 @@
                     <button id="upload-qr-btn" class="btn-secondary" style="font-size: 0.9rem;">
                         <i data-lucide="image" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 5px;"></i>
                         Upload QR Image
-                    </button>
-                </div>
-
-                <div id="scan-result" class="result-card">
-                    <div id="res-status" class="result-header"></div>
-                    <div class="detail-row"><span class="detail-label">Ticket ID</span><span id="res-id"></span></div>
-                    <div class="detail-row"><span class="detail-label">User</span><span id="res-user"></span></div>
-                    <div class="detail-row"><span class="detail-label">Event / Movie</span><span id="res-movie"></span></div>
-                    <div class="detail-row"><span class="detail-label">Passes / Seats</span><span id="res-seats"></span></div>
-                    <div class="detail-row"><span class="detail-label">Amount</span><span id="res-amount"></span></div>
-                    <div id="res-scan-time" class="detail-row"><span class="detail-label">Scanned At</span><span id="res-time"></span></div>
-                    <div id="res-scan-by" class="detail-row"><span class="detail-label">Scanned By</span><span id="res-by"></span></div>
-                    <button id="scan-new-btn" class="btn-secondary" style="margin-top: 1.5rem; font-size: 0.9rem;">
-                        Scan Next Ticket
                     </button>
                 </div>
             </div>
@@ -759,12 +759,14 @@
                     clearDetails();
                 }
             } else {
-                status.innerHTML = `<span style="color: var(--success);">✓ TICKET VALID (Entry Approved)</span>`;
+                status.innerHTML = `<span style="color: var(--success);">✓ SCANNED SUCCESSFULLY — ENTRY APPROVED</span>`;
                 fillDetails(data.details);
                 document.getElementById('res-scan-time').style.display = 'none';
                 document.getElementById('res-scan-by').style.display = 'flex';
                 document.getElementById('res-by').textContent = data.details?.scannedBy || userGate || '-';
             }
+
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         function fillDetails(ticket) {
