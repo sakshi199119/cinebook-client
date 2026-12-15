@@ -597,7 +597,10 @@
         document.getElementById('qr-input-file').addEventListener('change', async (e) => {
             if (e.target.files.length === 0) return;
             const file = e.target.files[0];
-            const fileQr = new Html5Qrcode('file-qr-reader');
+            const fileQr = new Html5Qrcode('file-qr-reader', {
+                experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                verbose: false
+            });
 
             try {
                 const decodedText = await fileQr.scanFile(file, false);
@@ -670,13 +673,26 @@
             retryBtn.classList.add('hidden');
 
             if (!cameraQrInstance) {
-                cameraQrInstance = new Html5Qrcode('reader');
+                cameraQrInstance = new Html5Qrcode('reader', {
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+                    verbose: false
+                });
             }
-            const config = { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1.0 };
+            // Full-frame scanning (no small qrbox crop) + 20fps + HD resolution for faster & farther detection
+            const config = {
+                fps: 20,
+                disableFlip: false,
+                videoConstraints: {
+                    facingMode: 'environment',
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    focusMode: 'continuous'
+                }
+            };
 
             try {
                 await cameraQrInstance.start({ facingMode: 'environment' }, config, onScanSuccess);
-                statusEl.textContent = 'Camera ready — point at ticket QR code.';
+                statusEl.textContent = 'Camera ready — hold ticket QR code anywhere in the frame.';
             } catch (envErr) {
                 try {
                     const cameras = await Html5Qrcode.getCameras();
@@ -684,14 +700,34 @@
                         throw new Error('No camera found on this device. Use Upload QR Image or Verify ID below.');
                     }
                     const preferred = cameras[cameras.length - 1];
-                    await cameraQrInstance.start(preferred.id, config, onScanSuccess);
-                    statusEl.textContent = 'Camera ready — point at ticket QR code.';
+                    await cameraQrInstance.start(preferred.id, { fps: 20, disableFlip: false }, onScanSuccess);
+                    statusEl.textContent = 'Camera ready — hold ticket QR code anywhere in the frame.';
                 } catch (camErr) {
                     scannerStarted = false;
                     statusEl.textContent = 'Camera unavailable: ' + (camErr?.message || 'Please allow camera permission or use Upload QR Image / Verify ID below.');
                     retryBtn.classList.remove('hidden');
                 }
             }
+        }
+
+        function extractTicketId(decodedText) {
+            const raw = String(decodedText || '').trim();
+            try {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.ticketId) return String(parsed.ticketId).trim();
+            } catch (e) {}
+
+            const cbMatch = raw.match(/CB-[A-F0-9]{6,12}/i);
+            if (cbMatch) return cbMatch[0].toUpperCase();
+
+            if (raw.includes('BookingID:')) {
+                const match = raw.match(/BookingID:([a-zA-Z0-9-]+)/);
+                if (match) return match[1];
+            }
+            if (raw.includes('|')) {
+                return raw.split('|')[0].trim();
+            }
+            return raw;
         }
 
         async function onScanSuccess(decodedText, fromFile = false) {
@@ -702,18 +738,7 @@
                 try { cameraQrInstance.pause(true); } catch (e) {}
             }
 
-            let ticketId = decodedText.trim();
-            try {
-                const parsed = JSON.parse(decodedText);
-                ticketId = parsed.ticketId || ticketId;
-            } catch (e) {
-                if (decodedText.includes('BookingID:')) {
-                    const match = decodedText.match(/BookingID:([a-zA-Z0-9-]+)/);
-                    if (match) ticketId = match[1];
-                } else if (decodedText.includes('|')) {
-                    ticketId = decodedText.split('|')[0].trim();
-                }
-            }
+            const ticketId = extractTicketId(decodedText);
             await submitTicketScan(ticketId);
         }
 

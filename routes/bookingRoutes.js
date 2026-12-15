@@ -84,16 +84,11 @@ const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) 
     const movieTitle = existing.showId?.movieId?.title || 'भव्य क्रिसमस महोत्सव 2026 पुणे';
     const showTime = existing.showId?.time || '';
 
-    const qrData = JSON.stringify({
-        ticketId,
-        movie: movieTitle,
-        passes: existing.seats,
-        quantity: existing.quantity || 1,
-        userName: existing.userDetails?.name || '',
-        email: existing.userDetails?.email || '',
-        amount: existing.totalAmount
+    const qrCodeDataURL = await QRCode.toDataURL(ticketId, {
+        width: 260,
+        margin: 2,
+        errorCorrectionLevel: 'M'
     });
-    const qrCodeDataURL = await QRCode.toDataURL(qrData);
 
     // Atomic transition from pending -> confirmed to prevent duplicate emails/bookings
     const confirmed = await Booking.findOneAndUpdate(
