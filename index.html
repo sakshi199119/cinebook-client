@@ -94,24 +94,6 @@
                         Magic Spectacle</p>
                 </div>
             </div>
-
-            <!-- One-Day Exclusive Badge & Helpline -->
-            <div class="flex items-center gap-3">
-                <a href="tel:9333825494"
-                    class="hidden md:flex items-center gap-2 text-xs font-semibold text-slate-700 hover:text-blue-700 bg-blue-50/80 border border-blue-200 px-3.5 py-2 rounded-xl transition">
-                    <svg class="w-3.5 h-3.5 text-[#e50914]" fill="none" stroke="currentColor" stroke-width="2.2"
-                        viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                            d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                    </svg>
-                    <span>9333825494</span>
-                </a>
-                <span
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600 text-white shadow-sm">
-                    <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-                    One-Day Special Show
-                </span>
-            </div>
         </div>
     </header>
 
@@ -139,7 +121,7 @@
                         <div id="selectPassesSection" class="space-y-3.5">
                             <div class="flex items-center justify-between gap-2">
                                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Book
-                                    Passes / Select Seats</h3>
+                                    Ticket</h3>
                                 <span
                                     class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">Step
                                     1 of 2</span>
@@ -148,21 +130,18 @@
                             <div
                                 class="bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-rose-50/70 border-2 border-amber-300/80 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
                                 <div>
-                                    <h4 id="passTierName" class="text-base font-extrabold text-slate-900">General Entry
-                                        Pass</h4>
-                                    <p id="unitPriceLabel" class="text-lg font-black text-[#e50914] mt-0.5">₹350 <span
-                                            class="text-[11px] font-semibold text-slate-500">/ pass (All
-                                            Inclusive)</span></p>
+                                    <h4 id="passTierName" class="text-base font-extrabold text-slate-900">Entry Ticket</h4>
+                                    <p id="unitPriceLabel" class="text-lg font-black text-[#e50914] mt-0.5">₹350</p>
                                 </div>
 
                                 <div
                                     class="flex items-center gap-2.5 bg-white px-2.5 py-1.5 rounded-xl border border-amber-200 shadow-xs shrink-0">
-                                    <button type="button" id="decrementBtn" aria-label="Decrease General Entry Pass"
+                                    <button type="button" id="decrementBtn" aria-label="Decrease Entry Ticket"
                                         disabled
                                         class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 font-extrabold text-base flex items-center justify-center transition active:scale-95">&minus;</button>
                                     <span id="qty-general"
                                         class="w-7 text-center text-base font-black text-slate-900 select-none">1</span>
-                                    <button type="button" id="incrementBtn" aria-label="Increase General Entry Pass"
+                                    <button type="button" id="incrementBtn" aria-label="Increase Entry Ticket"
                                         class="w-9 h-9 rounded-lg bg-gradient-to-r from-[#e50914] to-rose-600 hover:from-[#c80812] hover:to-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-extrabold text-base flex items-center justify-center shadow-xs transition active:scale-95">+</button>
                                 </div>
                             </div>
@@ -170,7 +149,7 @@
                             <div
                                 class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
                                 <div>
-                                    <p id="summaryText" class="text-xs font-bold text-slate-700">General Entry Pass
+                                    <p id="summaryText" class="text-xs font-bold text-slate-700">Entry Ticket
                                         &times; 1 @ ₹350 each</p>
                                     <p class="text-xs text-slate-500 mt-0.5">Total Payable: <span
                                             id="totalAmountDisplay"
@@ -196,7 +175,7 @@
                                 <div class="flex items-center gap-2">
                                     <span id="step2SummaryBadge"
                                         class="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">1
-                                        Pass &bull; ₹350</span>
+                                        Ticket &bull; ₹350</span>
                                     <button type="button" id="backToPassesBtn"
                                         class="text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-0.5 rounded-full transition cursor-pointer">
                                         &larr; Change
@@ -254,10 +233,12 @@
                                     खुशबू&rdquo;</span> &mdash; एक शानदार लाइव म्यूज़िकल Show!
                             </p>
                             <p class="font-medium text-slate-700">
-                                मंच पर सुरों और मस्ती का जादू बिखेरने आ रहे हैं हमारे अपने चहेते सिंगर्स: <span
+                                मंच पर सुरों और मस्ती का जादू बिखेरने आ रहे हैं हमारे अपने चहेते सिंगर्स <span
                                     class="font-bold text-indigo-900">नितेश कच्छप, संगीता कुमारी, गौरव कुमार, सूरज कुमार
-                                    और
-                                    दीपिका देवी।</span>
+                                    और दीपिका देवी।</span>
+                            </p>
+                            <p class="font-bold text-[#e50914]">
+                                सुपरस्टार वायरल जोड़ी लाडो एंड मुस्कान।
                             </p>
                             <p class="text-slate-700">
                                 यह संगीत, मस्ती और अपनों के साथ बिताए जाने वाले यादगार पलों का जश्न है। अपने दोस्तों व
@@ -269,27 +250,27 @@
                     <div
                         class="pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-600">
                         <span class="font-medium">Booking Helpline:</span>
-                        <span
-                            class="font-extrabold text-slate-900 bg-amber-100 border border-amber-300 px-3 py-1 rounded-full tracking-wide">&#128222;
-                            +91 93338 25494</span>
+                        <a href="tel:+917030371419"
+                            class="font-extrabold text-slate-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-3 py-1 rounded-full tracking-wide transition">&#128222;
+                            +91 7030371419</a>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- Featured Singers Section (Above Show Schedule & Venue) -->
+        <!-- Featured Singers & Dancers Section (Above Show Schedule & Venue) -->
         <section class="bg-white border border-indigo-100 rounded-3xl p-6 sm:p-8 shadow-lg shadow-indigo-950/5 mb-8">
             <div class="flex items-center gap-3 mb-5">
                 <span
                     class="w-1.5 h-7 bg-gradient-to-b from-[#e50914] via-amber-500 to-emerald-600 rounded-full"></span>
                 <div>
-                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Star Singers (मुख्य
-                        कलाकार)</h3>
-                    <p class="text-xs text-slate-500">लाइव मंच पर प्रस्तुति देने वाले हमारे चहेते सिंगर्स</p>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Star Singers &amp;
+                        Dancers (मुख्य कलाकार)</h3>
+                    <p class="text-xs text-slate-500">लाइव मंच पर प्रस्तुति देने वाले हमारे चहेते सिंगर्स व डांसर्स</p>
                 </div>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                 <div
                     class="bg-gradient-to-br from-rose-50 to-amber-50 border border-rose-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">नितेश कच्छप</p>
@@ -311,9 +292,14 @@
                     <p class="text-[11px] font-semibold text-indigo-700 mt-0.5">Suraj Kumar</p>
                 </div>
                 <div
-                    class="col-span-2 sm:col-span-1 bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-4 text-center shadow-xs">
+                    class="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-4 text-center shadow-xs">
                     <p class="text-sm sm:text-base font-extrabold text-slate-900">दीपिका देवी</p>
                     <p class="text-[11px] font-semibold text-emerald-700 mt-0.5">Deepika Devi</p>
+                </div>
+                <div
+                    class="bg-gradient-to-br from-fuchsia-50 to-rose-50 border border-fuchsia-200/80 rounded-2xl p-4 text-center shadow-xs">
+                    <p class="text-sm sm:text-base font-extrabold text-slate-900">लाडो एंड मुस्कान</p>
+                    <p class="text-[11px] font-semibold text-fuchsia-700 mt-0.5">सुपरस्टार वायरल जोड़ी (Dancers)</p>
                 </div>
             </div>
         </section>
@@ -371,9 +357,9 @@
     <!-- Footer -->
     <footer class="border-t border-indigo-100 bg-white/80 mt-12 py-8 px-4 text-center text-xs text-slate-500">
         <p class="font-extrabold text-slate-800 mb-1">JHOLLYWOOD SANSKRITI KALA MANCH PVT. LTD. (JSKM)</p>
-        <p class="mb-3 font-semibold text-slate-600">Created &amp; Designed by <span
-                class="text-slate-900 font-bold">creativecube3</span> &bull; <a href="tel:9999940280"
-                class="text-blue-700 hover:underline">#9999940280</a></p>
+        <p class="mb-3 font-semibold text-slate-600">Created &amp; Designed by <a href="https://creativecube3.com/"
+                target="_blank" rel="noopener noreferrer"
+                class="text-blue-700 font-bold hover:underline">creativecube3</a></p>
         <nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-600">
             <a href="about.html" class="hover:text-[#e50914] transition">About Us</a>
             <a href="contact.html" class="hover:text-[#e50914] transition">Contact Us</a>
@@ -451,8 +437,8 @@
                     </div>
                     <div class="col-span-2 pt-2.5 border-t border-slate-200 flex items-center justify-between">
                         <div>
-                            <span class="text-slate-500 font-medium block">Entry Passes</span>
-                            <span id="modalPasses" class="font-extrabold text-slate-900 block mt-0.5">General Entry Pass
+                            <span class="text-slate-500 font-medium block">Entry Ticket</span>
+                            <span id="modalPasses" class="font-extrabold text-slate-900 block mt-0.5">Entry Ticket
                                 &times; 1</span>
                         </div>
                         <div class="text-right">

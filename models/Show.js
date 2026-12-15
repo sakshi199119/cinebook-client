@@ -6,7 +6,7 @@ const ShowSchema = new mongoose.Schema({
     date: { type: Date, required: true },
     theatre: String,
     ticketPrice: { type: Number, required: true, default: 350 },
-    passLabel: { type: String, default: 'General Entry Pass' },
+    passLabel: { type: String, default: 'Entry Ticket' },
     allInclusive: { type: Boolean, default: true },
     capacity: { type: Number, default: 10000 },
     bookedCount: { type: Number, default: 0 }
@@ -30,7 +30,7 @@ ShowSchema.statics.ensureDefaultShow = async function () {
         date: new Date('2026-12-20T10:00:00+05:30'),
         theatre: 'मोतीलाल गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार',
         ticketPrice: 350,
-        passLabel: 'General Entry Pass',
+        passLabel: 'Entry Ticket',
         allInclusive: true,
         capacity: 10000,
         bookedCount: 0

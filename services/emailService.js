@@ -58,6 +58,12 @@ const escapeHtml = (value) => {
         .replace(/'/g, '&#39;');
 };
 
+const extractEmailAddress = (value) => {
+    const str = String(value || '').trim();
+    const match = str.match(/<([^>]+)>/);
+    return (match ? match[1] : str).trim();
+};
+
 const sendBookingEmail = async (data) => {
     const mailer = getTransporter();
     if (!mailer) {
@@ -65,41 +71,71 @@ const sendBookingEmail = async (data) => {
         return false;
     }
 
-    const fromAddress = process.env.EMAIL_FROM || process.env.EMAIL_USER;
-    if (!fromAddress) {
+    const rawFrom = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+    const fromEmail = extractEmailAddress(rawFrom);
+    if (!fromEmail) {
         console.warn('Email skipped: EMAIL_FROM is not configured.');
         return false;
     }
 
-    const customerName = escapeHtml(data.userDetails?.name || 'Guest');
-    const movieTitle = escapeHtml(data.movieTitle || 'Movie Show');
-    const ticketId = escapeHtml(data.ticketId);
-    const seats = escapeHtml((data.seats || []).join(', '));
-    const showTime = escapeHtml(data.time || '');
-    const totalAmount = escapeHtml(data.totalAmount);
+    const companyName = (process.env.COMPANY_NAME || 'JHOLLYWOOD SANSKRITI KALA MANCH PVT. LTD.').replace(/"/g, '');
+    const formattedFrom = `"${companyName}" <${fromEmail}>`;
+
+    const rawName = String(data.userDetails?.name || 'Guest').trim();
+    const rawMovieTitle = String(data.movieTitle || 'Show').trim();
+    const rawTicketId = String(data.ticketId || '').trim();
+    const rawSeats = (data.seats || []).join(', ');
+    const rawShowTime = String(data.time || '').trim();
+    const rawTotalAmount = String(data.totalAmount ?? '').trim();
+
+    const customerName = escapeHtml(rawName);
+    const movieTitle = escapeHtml(rawMovieTitle);
+    const ticketId = escapeHtml(rawTicketId);
+    const seats = escapeHtml(rawSeats);
+    const showTime = escapeHtml(rawShowTime);
+    const totalAmount = escapeHtml(rawTotalAmount);
 
     const base64Content = data.qrCodeDataURL && data.qrCodeDataURL.includes('base64,')
         ? data.qrCodeDataURL.split('base64,')[1]
         : null;
 
+    const plainText = [
+        companyName,
+        `Official E-Ticket Confirmation - ${rawTicketId}`,
+        '',
+        `Hello ${rawName},`,
+        `Your booking for ${rawMovieTitle} is confirmed.`,
+        '',
+        `Ticket ID: ${rawTicketId}`,
+        `Entry Ticket: ${rawSeats}`,
+        `Show Time: ${rawShowTime}`,
+        `Amount Paid: Rs. ${rawTotalAmount}`,
+        '',
+        'Please present the Ticket QR code or Ticket ID at the entrance gate for validation. Valid for one-time scan only.'
+    ].join('\n');
+
     const mailOptionsUser = {
-        from: fromAddress,
+        from: formattedFrom,
+        replyTo: process.env.EMAIL_REPLY_TO || fromEmail,
         to: data.userDetails.email,
-        subject: `Booking Confirmed! - ${data.ticketId}`,
+        subject: `Official E-Ticket for ${rawMovieTitle} (${rawTicketId})`,
+        text: plainText,
         html: `
-            <div style="font-family: Arial, sans-serif; padding: 20px; border: 1px solid #ddd; max-width: 600px;">
-                <h1 style="color: #e50914;">Congratulations ${customerName}!</h1>
-                <p>Your booking for <b>${movieTitle}</b> is confirmed.</p>
-                <div style="background: #f9f9f9; padding: 15px; border-radius: 8px; margin: 20px 0; text-align: center;">
-                    <p style="font-size: 1.2rem; margin-bottom: 10px;"><b>Ticket ID:</b> <span style="color: #e50914;">${ticketId}</span></p>
-                    ${base64Content ? '<img src="cid:ticketqr" alt="Ticket QR Code" style="width: 200px; height: 200px; margin: 10px 0;">' : ''}
-                    <div style="text-align: left; margin-top: 15px; border-top: 1px solid #ddd; padding-top: 10px;">
-                        <p><b>Passes / Seats:</b> ${seats}</p>
-                        <p><b>Show Time:</b> ${showTime}</p>
-                        <p><b>Amount Paid:</b> ₹${totalAmount}</p>
+            <div style="font-family: Arial, Helvetica, sans-serif; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 600px; margin: 0 auto; color: #1e293b; background: #ffffff;">
+                <p style="font-size: 12px; font-weight: bold; letter-spacing: 0.5px; color: #b91c1c; margin: 0 0 6px;">${escapeHtml(companyName)}</p>
+                <h2 style="color: #0f172a; margin: 0 0 12px; font-size: 20px;">Official E-Ticket Confirmation</h2>
+                <p style="margin: 0 0 8px;">Hello <b>${customerName}</b>,</p>
+                <p style="margin: 0 0 16px;">Your booking for <b>${movieTitle}</b> is confirmed.</p>
+                <div style="background: #f8fafc; padding: 18px; border: 1px solid #e2e8f0; border-radius: 10px; margin: 16px 0; text-align: center;">
+                    <p style="font-size: 18px; margin: 0 0 12px;"><b>Ticket ID:</b> <span style="color: #b91c1c;">${ticketId}</span></p>
+                    ${base64Content ? '<img src="cid:ticketqr" alt="Ticket QR Code" style="width: 200px; height: 200px; margin: 8px 0;">' : ''}
+                    <div style="text-align: left; margin-top: 14px; border-top: 1px solid #e2e8f0; padding-top: 12px; font-size: 14px; line-height: 1.6;">
+                        <p style="margin: 4px 0;"><b>Entry Ticket:</b> ${seats}</p>
+                        <p style="margin: 4px 0;"><b>Show Time:</b> ${showTime}</p>
+                        <p style="margin: 4px 0;"><b>Amount Paid:</b> ₹${totalAmount}</p>
                     </div>
                 </div>
-                <p style="font-size: 0.9rem; color: #666;">Please show the QR code above or this Ticket ID at the cinema entrance for validation. Valid for one-time scan only.</p>
+                <p style="font-size: 13px; color: #475569; margin: 0;">Please show the QR code above or your Ticket ID at the entrance gate for validation. Valid for one-time scan only.</p>
             </div>
         `,
         attachments: base64Content

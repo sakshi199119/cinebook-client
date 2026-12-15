@@ -184,7 +184,7 @@ router.get('/shows', authAdmin, async (req, res) => {
                     date: show.date,
                     theatre: show.theatre,
                     ticketPrice: show.ticketPrice,
-                    passLabel: show.passLabel || 'General Entry Pass',
+                    passLabel: show.passLabel || 'Entry Ticket',
                     allInclusive: show.allInclusive !== false,
                     totalSeats: seatDocs > 0 ? seatDocs : (show.capacity || 10000),
                     bookedSeats: seatDocs > 0 ? bookedSeatDocs : (show.bookedCount || 0)
@@ -209,7 +209,7 @@ router.post('/shows', authAdmin, async (req, res) => {
             passMode = true,
             capacity = 10000,
             allInclusive = true,
-            passLabel = 'General Entry Pass',
+            passLabel = 'Entry Ticket',
             rows = 6,
             cols = 8
         } = req.body || {};
@@ -235,7 +235,7 @@ router.post('/shows', authAdmin, async (req, res) => {
             date: date ? new Date(date) : new Date(),
             theatre: theatre ? String(theatre).trim() : 'Main Venue',
             ticketPrice: parsedPrice,
-            passLabel: String(passLabel || 'General Entry Pass').trim(),
+            passLabel: String(passLabel || 'Entry Ticket').trim(),
             allInclusive: Boolean(allInclusive),
             capacity: Math.max(Number(capacity) || 10000, 1)
         });

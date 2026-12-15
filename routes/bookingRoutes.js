@@ -171,7 +171,7 @@ router.get('/shows', async (req, res) => {
             date: show.date,
             theatre: show.theatre || '',
             ticketPrice: show.ticketPrice,
-            passLabel: show.passLabel || 'General Entry Pass',
+            passLabel: show.passLabel || 'Entry Ticket',
             allInclusive: show.allInclusive !== false,
             capacity: show.capacity || 10000,
             bookedCount: show.bookedCount || 0
@@ -193,7 +193,7 @@ router.get('/shows/default', async (req, res) => {
             movieTitle: show.movieId?.title || 'Show',
             time: show.time,
             ticketPrice: show.ticketPrice,
-            passLabel: show.passLabel || 'General Entry Pass',
+            passLabel: show.passLabel || 'Entry Ticket',
             allInclusive: show.allInclusive !== false
         });
     } catch (err) {
@@ -374,7 +374,7 @@ router.post('/create-order', async (req, res) => {
             }
 
             itemCount = parsedQty;
-            bookingLabels = [`${show.passLabel || 'General Entry Pass'} × ${parsedQty}`];
+            bookingLabels = [`${show.passLabel || 'Entry Ticket'} × ${parsedQty}`];
         }
 
         const baseAmount = itemCount * show.ticketPrice;

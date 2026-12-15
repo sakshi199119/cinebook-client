@@ -16,7 +16,7 @@ const state = {
     unitPrice: 350,
     gstRate: 0.18,
     allInclusive: true,
-    passLabel: 'General Entry Pass',
+    passLabel: 'Entry Ticket',
     showId: null,
     movieTitle: 'भव्य क्रिसमस महोत्सव 2026 पुणे',
     showTime: 'सुबह 10:00 से शाम 5:00 बजे तक',
@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const active = shows[0];
                 state.showId = active.showId;
                 state.unitPrice = Number(active.ticketPrice) || 350;
-                state.passLabel = active.passLabel || 'General Entry Pass';
+                state.passLabel = active.passLabel || 'Entry Ticket';
                 state.allInclusive = active.allInclusive !== false;
                 state.movieTitle = active.movieTitle || state.movieTitle;
                 state.showTime = active.time || state.showTime;
@@ -85,8 +85,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (schedVenueEl) schedVenueEl.textContent = state.venue;
         if (passNameEl) passNameEl.textContent = state.passLabel;
         if (unitLabelEl) {
-            const taxText = state.allInclusive ? 'All Inclusive' : '+ 18% GST';
-            unitLabelEl.innerHTML = `₹${state.unitPrice.toLocaleString('en-IN')} <span class="text-xs font-semibold text-slate-500">/ pass (${taxText})</span>`;
+            unitLabelEl.textContent = `₹${state.unitPrice.toLocaleString('en-IN')}`;
         }
     }
 
@@ -115,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const continueTag = document.getElementById('continuePriceTag');
         if (continueTag) continueTag.textContent = `• ${formattedTotal}`;
         const step2Badge = document.getElementById('step2SummaryBadge');
-        if (step2Badge) step2Badge.textContent = `${state.qty} ${state.qty === 1 ? 'Pass' : 'Passes'} • ${formattedTotal}`;
+        if (step2Badge) step2Badge.textContent = `${state.qty} ${state.qty === 1 ? 'Ticket' : 'Tickets'} • ${formattedTotal}`;
 
         return { baseAmount, gstAmount, totalAmount, qty: state.qty };
     }
