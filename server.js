@@ -88,13 +88,14 @@ app.use('/api/bookings/create-order', createRateLimiter({ windowMs: 60 * 1000, m
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Health Check (used by Render)
-app.get('/health', (req, res) => {
-    const dbReady = mongoose.connection.readyState === 1;
-    res.status(dbReady ? 200 : 503).json({
-        status: dbReady ? 'ok' : 'degraded',
-        db: dbReady ? 'connected' : 'disconnected'
-    });
+// Health Check
+app.get('/health', async (req, res) => {
+    try {
+        await connectDB();
+        res.status(200).json({ status: 'ok', db: 'connected' });
+    } catch (err) {
+        res.status(503).json({ status: 'degraded', db: 'disconnected' });
+    }
 });
 
 // Serve Admin Dashboard & Gate Scanner

@@ -108,14 +108,14 @@ router.get('/bookings', authAdmin, async (req, res) => {
 router.post('/scan-ticket', authScannerOrAdmin, async (req, res) => {
     try {
         const rawId = req.body?.ticketId;
-        const ticketId = typeof rawId === 'string' ? rawId.trim() : '';
-        if (!ticketId) {
+        const cleanedId = typeof rawId === 'string' ? rawId.trim().replace(/^#/, '') : '';
+        if (!cleanedId) {
             return res.status(400).json({ error: 'Ticket ID is required.' });
         }
 
-        const query = mongoose.Types.ObjectId.isValid(ticketId)
-            ? { $or: [{ ticketId }, { _id: ticketId }] }
-            : { ticketId };
+        const query = mongoose.Types.ObjectId.isValid(cleanedId)
+            ? { $or: [{ ticketId: cleanedId.toUpperCase() }, { _id: cleanedId }] }
+            : { ticketId: cleanedId.toUpperCase() };
 
         const existing = await Booking.findOne(query).populate({
             path: 'showId',
