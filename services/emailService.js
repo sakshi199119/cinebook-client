@@ -78,7 +78,7 @@ const sendBookingEmail = async (data) => {
         return false;
     }
 
-    const companyName = (process.env.COMPANY_NAME || 'JHOLLYWOOD SANSKRITI KALA MANCH PVT. LTD.').replace(/"/g, '');
+    const companyName = (process.env.COMPANY_NAME || 'JHOLLYWOOD SANSKRITIK KALA MANCH PVT. LTD.').replace(/"/g, '');
     const formattedFrom = `"${companyName}" <${fromEmail}>`;
 
     const rawName = String(data.userDetails?.name || 'Guest').trim();
