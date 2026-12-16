@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cinebook Admin | Ticket Scanner, Gates &amp; Reports</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script src="/vendor/jsQR.js"></script>
     <style>
         :root {
             --bg-primary: #0a0a0b;
@@ -161,19 +161,75 @@
         }
 
         #reader {
-            width: 100% !important;
-            border: none !important;
-            border-radius: 12px;
+            position: relative;
+            width: 100%;
+            min-height: 280px;
+            max-height: 440px;
+            aspect-ratio: 4 / 3;
+            background: #050507;
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #scanner-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .scan-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scan-reticle {
+            width: 68%;
+            max-width: 260px;
+            aspect-ratio: 1 / 1;
+            border-radius: 16px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+            border: 2px solid rgba(46, 204, 113, 0.85);
+            position: relative;
             overflow: hidden;
         }
 
-        #reader__dashboard_section_csr button {
-            background: var(--accent-red) !important;
-            color: white !important;
-            border: none !important;
-            padding: 8px 16px !important;
-            border-radius: 4px !important;
-            margin: 5px !important;
+        .scan-reticle::after {
+            content: '';
+            position: absolute;
+            left: 6%;
+            right: 6%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #2ecc71, transparent);
+            box-shadow: 0 0 8px #2ecc71;
+            animation: scanLine 2s ease-in-out infinite;
+        }
+
+        @keyframes scanLine {
+            0%, 100% { top: 8%; }
+            50% { top: 90%; }
+        }
+
+        .scanner-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+
+        .scanner-controls button {
+            flex: 1;
+            min-width: 120px;
+            padding: 0.65rem 0.75rem;
+            font-size: 0.82rem;
         }
 
         .result-card {
@@ -364,12 +420,18 @@
                     </button>
                 </div>
 
-                <div id="reader"></div>
-                <div id="file-qr-reader" class="hidden"></div>
+                <div id="reader">
+                    <video id="scanner-video" autoplay playsinline muted></video>
+                    <div class="scan-overlay">
+                        <div class="scan-reticle"></div>
+                    </div>
+                </div>
                 <p id="camera-status" style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.75rem; text-align: center;"></p>
-                <button id="retry-camera-btn" class="btn-secondary hidden" style="margin-top: 0.5rem; font-size: 0.85rem;">
-                    Start / Retry Camera
-                </button>
+                <div class="scanner-controls">
+                    <button type="button" id="retry-camera-btn" class="btn-secondary hidden">Start / Retry Camera</button>
+                    <button type="button" id="switch-camera-btn" class="btn-secondary hidden">Switch Camera</button>
+                    <button type="button" id="torch-btn" class="btn-secondary hidden">Flashlight: OFF</button>
+                </div>
 
                 <div style="margin-top: 1.5rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
                     <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem;">Or enter Ticket ID manually / upload QR image:</p>
@@ -566,22 +628,24 @@
             document.getElementById('manual-ticket-id').value = '';
             clearDetails();
             scanPaused = false;
-            if (cameraQrInstance && cameraQrInstance.getState && cameraQrInstance.getState() === 3) {
-                try { cameraQrInstance.resume(); } catch (e) {}
+            lastDecodedValue = '';
+            const statusEl = document.getElementById('camera-status');
+            if (activeStream && statusEl) {
+                statusEl.textContent = 'Camera ready — point at ticket QR code.';
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
         document.getElementById('manual-scan-btn').addEventListener('click', () => {
             const ticketId = document.getElementById('manual-ticket-id').value.trim();
-            if (ticketId) submitTicketScan(ticketId);
+            if (ticketId) submitTicketScan(extractTicketId(ticketId));
         });
 
         document.getElementById('manual-ticket-id').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
                 const ticketId = document.getElementById('manual-ticket-id').value.trim();
-                if (ticketId) submitTicketScan(ticketId);
+                if (ticketId) submitTicketScan(extractTicketId(ticketId));
             }
         });
 
@@ -590,26 +654,47 @@
         });
 
         document.getElementById('retry-camera-btn').addEventListener('click', () => {
-            scannerStarted = false;
-            startScanner();
+            startScanner(true);
+        });
+
+        document.getElementById('switch-camera-btn').addEventListener('click', () => {
+            if (videoDevices.length > 1) {
+                selectedDeviceIdx = (selectedDeviceIdx + 1) % videoDevices.length;
+                startScanner(true);
+            }
+        });
+
+        document.getElementById('torch-btn').addEventListener('click', async () => {
+            if (!activeTrack) return;
+            try {
+                torchEnabled = !torchEnabled;
+                await activeTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+                document.getElementById('torch-btn').textContent = `Flashlight: ${torchEnabled ? 'ON' : 'OFF'}`;
+            } catch (e) {
+                torchEnabled = false;
+                document.getElementById('torch-btn').classList.add('hidden');
+            }
         });
 
         document.getElementById('qr-input-file').addEventListener('change', async (e) => {
             if (e.target.files.length === 0) return;
             const file = e.target.files[0];
-            const fileQr = new Html5Qrcode('file-qr-reader', {
-                experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-                verbose: false
-            });
+            const statusEl = document.getElementById('camera-status');
+            if (statusEl) statusEl.textContent = 'Reading QR from uploaded image...';
 
             try {
-                const decodedText = await fileQr.scanFile(file, false);
+                const decodedText = await decodeQrFromImageFile(file);
+                if (!decodedText) {
+                    if (statusEl) statusEl.textContent = 'Camera ready — point at ticket QR code.';
+                    alert('Could not find a QR code in this image. Please crop closer to the QR code or enter Ticket ID manually.');
+                    return;
+                }
                 scanPaused = false;
                 onScanSuccess(decodedText, true);
             } catch (err) {
-                alert('Could not find a QR code in this image. Make sure the QR code is clear and cropped cleanly.');
+                alert('Could not read uploaded image: ' + (err?.message || 'Unknown error'));
             } finally {
-                try { fileQr.clear(); } catch (e) {}
+                e.target.value = '';
             }
         });
 
@@ -633,9 +718,66 @@
             document.getElementById('top-grid').classList.toggle('scanner-only-grid', true);
         }
 
-        let scannerStarted = false;
         let scanPaused = false;
-        let cameraQrInstance = null;
+        let inFlightScan = false;
+        let lastDecodedValue = '';
+        let activeStream = null;
+        let activeTrack = null;
+        let torchEnabled = false;
+        let videoDevices = [];
+        let selectedDeviceIdx = 0;
+        let scanLoopTimer = null;
+        let barcodeDetector = null;
+        let scanTick = 0;
+        const offscreenCanvas = document.createElement('canvas');
+        const offscreenCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+        async function initBarcodeDetector() {
+            if (barcodeDetector !== null) return barcodeDetector;
+            barcodeDetector = false;
+            try {
+                if ('BarcodeDetector' in window && typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+                    const formats = await window.BarcodeDetector.getSupportedFormats();
+                    if (formats.includes('qr_code')) {
+                        barcodeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+                    }
+                }
+            } catch (e) {
+                barcodeDetector = false;
+            }
+            return barcodeDetector;
+        }
+
+        function playScanBeep() {
+            try {
+                if (navigator.vibrate) navigator.vibrate(120);
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gain.gain.value = 0.08;
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.11);
+            } catch (e) {}
+        }
+
+        function stopCameraStream() {
+            if (scanLoopTimer) {
+                clearTimeout(scanLoopTimer);
+                scanLoopTimer = null;
+            }
+            if (activeStream) {
+                activeStream.getTracks().forEach(t => t.stop());
+                activeStream = null;
+                activeTrack = null;
+            }
+            torchEnabled = false;
+        }
 
         async function initDashboard() {
             try {
@@ -649,9 +791,12 @@
                 localStorage.setItem('admin_username', userUsername);
 
                 applyRoleLayout();
-                lucide.createIcons();
+                if (window.lucide) {
+                    try { lucide.createIcons(); } catch (e) {}
+                }
 
                 if (userRole === 'admin') {
+                    stopCameraStream();
                     fetchReports();
                     fetchShows();
                     fetchStaff();
@@ -664,49 +809,209 @@
             }
         }
 
-        async function startScanner() {
-            if (scannerStarted) return;
-            scannerStarted = true;
+        function pickPreferredRearCameraIndex(devices) {
+            if (!devices.length) return 0;
+            const rearIdx = devices.findIndex(d => {
+                const label = (d.label || '').toLowerCase();
+                const isRear = label.includes('back') || label.includes('rear') || label.includes('environment');
+                const isSpecial = label.includes('wide') || label.includes('ultra') || label.includes('macro') || label.includes('tele');
+                return isRear && !isSpecial;
+            });
+            if (rearIdx >= 0) return rearIdx;
+            const anyRear = devices.findIndex(d => /back|rear|environment/i.test(d.label || ''));
+            return anyRear >= 0 ? anyRear : 0;
+        }
+
+        async function startScanner(forceRestart = false) {
+            if (activeStream && !forceRestart) return;
+            stopCameraStream();
+
             const statusEl = document.getElementById('camera-status');
             const retryBtn = document.getElementById('retry-camera-btn');
+            const switchBtn = document.getElementById('switch-camera-btn');
+            const torchBtn = document.getElementById('torch-btn');
+            const videoEl = document.getElementById('scanner-video');
+
             statusEl.textContent = 'Starting camera...';
             retryBtn.classList.add('hidden');
+            torchBtn.classList.add('hidden');
 
-            if (!cameraQrInstance) {
-                cameraQrInstance = new Html5Qrcode('reader', {
-                    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-                    verbose: false
-                });
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusEl.textContent = 'Camera requires HTTPS or a modern mobile browser. Use Upload QR Image or Verify ID below.';
+                retryBtn.classList.remove('hidden');
+                return;
             }
-            // Full-frame scanning (no small qrbox crop) + 20fps + HD resolution for faster & farther detection
-            const config = {
-                fps: 20,
-                disableFlip: false,
-                videoConstraints: {
-                    facingMode: 'environment',
-                    width: { ideal: 1280 },
-                    height: { ideal: 720 },
-                    focusMode: 'continuous'
-                }
-            };
 
             try {
-                await cameraQrInstance.start({ facingMode: 'environment' }, config, onScanSuccess);
-                statusEl.textContent = 'Camera ready — hold ticket QR code anywhere in the frame.';
-            } catch (envErr) {
-                try {
-                    const cameras = await Html5Qrcode.getCameras();
-                    if (!cameras || cameras.length === 0) {
-                        throw new Error('No camera found on this device. Use Upload QR Image or Verify ID below.');
-                    }
-                    const preferred = cameras[cameras.length - 1];
-                    await cameraQrInstance.start(preferred.id, { fps: 20, disableFlip: false }, onScanSuccess);
-                    statusEl.textContent = 'Camera ready — hold ticket QR code anywhere in the frame.';
-                } catch (camErr) {
-                    scannerStarted = false;
-                    statusEl.textContent = 'Camera unavailable: ' + (camErr?.message || 'Please allow camera permission or use Upload QR Image / Verify ID below.');
-                    retryBtn.classList.remove('hidden');
+                await initBarcodeDetector();
+
+                let videoConstraints;
+                if (videoDevices.length > 0 && videoDevices[selectedDeviceIdx]?.deviceId) {
+                    videoConstraints = {
+                        deviceId: { exact: videoDevices[selectedDeviceIdx].deviceId },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    };
+                } else {
+                    videoConstraints = {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    };
                 }
+
+                activeStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+                videoEl.srcObject = activeStream;
+                videoEl.setAttribute('playsinline', 'true');
+                await videoEl.play();
+
+                activeTrack = activeStream.getVideoTracks()[0] || null;
+                if (activeTrack && typeof activeTrack.getCapabilities === 'function') {
+                    const caps = activeTrack.getCapabilities();
+                    if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
+                        try { await activeTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+                    }
+                    if (caps.torch) {
+                        torchBtn.textContent = 'Flashlight: OFF';
+                        torchBtn.classList.remove('hidden');
+                    }
+                }
+
+                if (navigator.mediaDevices.enumerateDevices) {
+                    const all = await navigator.mediaDevices.enumerateDevices();
+                    const cams = all.filter(d => d.kind === 'videoinput');
+                    if (cams.length > 0) {
+                        const firstRun = videoDevices.length === 0;
+                        videoDevices = cams;
+                        if (firstRun) {
+                            selectedDeviceIdx = pickPreferredRearCameraIndex(cams);
+                            const currentId = activeTrack?.getSettings?.().deviceId;
+                            if (cams[selectedDeviceIdx]?.deviceId && currentId && cams[selectedDeviceIdx].deviceId !== currentId) {
+                                // Only switch if auto-opened front/macro instead of main rear
+                                const curLabel = (cams.find(c => c.deviceId === currentId)?.label || '').toLowerCase();
+                                if (/front|user|macro|wide/i.test(curLabel)) {
+                                    return startScanner(true);
+                                }
+                            }
+                        }
+                        if (cams.length > 1) {
+                            switchBtn.classList.remove('hidden');
+                        }
+                    }
+                }
+
+                statusEl.textContent = 'Camera ready — hold ticket QR code inside the frame.';
+                scheduleNextScanFrame();
+            } catch (camErr) {
+                stopCameraStream();
+                statusEl.textContent = 'Camera unavailable: ' + (camErr?.message || 'Allow camera permission or use Upload QR Image / Verify ID.');
+                retryBtn.classList.remove('hidden');
+            }
+        }
+
+        function decodeCanvasWithJsQr(canvas, ctx) {
+            if (typeof window.jsQR !== 'function') return null;
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const result = window.jsQR(imgData.data, canvas.width, canvas.height, {
+                inversionAttempts: 'attemptBoth'
+            });
+            return result ? result.data : null;
+        }
+
+        async function detectFromCanvas(canvas, ctx) {
+            if (barcodeDetector) {
+                try {
+                    const codes = await barcodeDetector.detect(canvas);
+                    if (codes && codes.length > 0 && codes[0].rawValue) {
+                        return codes[0].rawValue;
+                    }
+                } catch (e) {
+                    barcodeDetector = false;
+                }
+            }
+            return decodeCanvasWithJsQr(canvas, ctx);
+        }
+
+        function scheduleNextScanFrame() {
+            if (!activeStream) return;
+            scanLoopTimer = setTimeout(scanVideoFrame, 110);
+        }
+
+        async function scanVideoFrame() {
+            if (!activeStream) return;
+            const videoEl = document.getElementById('scanner-video');
+
+            if (!scanPaused && !inFlightScan && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+                try {
+                    const vw = videoEl.videoWidth;
+                    const vh = videoEl.videoHeight;
+                    scanTick += 1;
+
+                    let decoded = null;
+                    if (scanTick % 2 === 1) {
+                        // Pass 1: Full frame scaled to max 880px
+                        const scale = Math.min(1, 880 / Math.max(vw, vh));
+                        offscreenCanvas.width = Math.round(vw * scale);
+                        offscreenCanvas.height = Math.round(vh * scale);
+                        offscreenCtx.drawImage(videoEl, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+                        decoded = await detectFromCanvas(offscreenCanvas, offscreenCtx);
+                    } else {
+                        // Pass 2: Zoomed center region (helps scan dense/far QRs cleanly)
+                        const cropSize = Math.round(Math.min(vw, vh) * 0.65);
+                        const sx = Math.round((vw - cropSize) / 2);
+                        const sy = Math.round((vh - cropSize) / 2);
+                        offscreenCanvas.width = 520;
+                        offscreenCanvas.height = 520;
+                        offscreenCtx.drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 520, 520);
+                        decoded = await detectFromCanvas(offscreenCanvas, offscreenCtx);
+                    }
+
+                    if (decoded && !scanPaused && !inFlightScan) {
+                        await onScanSuccess(decoded, false);
+                    }
+                } catch (e) {}
+            }
+
+            scheduleNextScanFrame();
+        }
+
+        async function decodeQrFromImageFile(file) {
+            await initBarcodeDetector();
+            const imgUrl = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const image = new Image();
+                    image.onload = () => resolve(image);
+                    image.onerror = () => reject(new Error('Invalid image file'));
+                    image.src = imgUrl;
+                });
+
+                const w = img.naturalWidth || img.width;
+                const h = img.naturalHeight || img.height;
+                const c = document.createElement('canvas');
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+
+                const attempts = [
+                    { sx: 0, sy: 0, sw: w, sh: h, maxSide: 1400 },
+                    { sx: 0, sy: 0, sw: w, sh: h, maxSide: 800 },
+                    { sx: 0, sy: Math.floor(h * 0.45), sw: w, sh: Math.ceil(h * 0.55), maxSide: 900 },
+                    { sx: 0, sy: Math.floor(h * 0.5), sw: Math.ceil(w * 0.6), sh: Math.ceil(h * 0.5), maxSide: 800 },
+                    { sx: Math.floor(w * 0.15), sy: Math.floor(h * 0.15), sw: Math.ceil(w * 0.7), sh: Math.ceil(h * 0.7), maxSide: 900 }
+                ];
+
+                for (const a of attempts) {
+                    const scale = Math.min(1.5, a.maxSide / Math.max(a.sw, a.sh));
+                    c.width = Math.max(1, Math.round(a.sw * scale));
+                    c.height = Math.max(1, Math.round(a.sh * scale));
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, c.width, c.height);
+                    ctx.drawImage(img, a.sx, a.sy, a.sw, a.sh, 0, 0, c.width, c.height);
+                    const found = await detectFromCanvas(c, ctx);
+                    if (found) return found;
+                }
+                return null;
+            } finally {
+                URL.revokeObjectURL(imgUrl);
             }
         }
 
@@ -731,15 +1036,24 @@
         }
 
         async function onScanSuccess(decodedText, fromFile = false) {
-            if (scanPaused && !fromFile) return;
-            scanPaused = true;
-
-            if (!fromFile && cameraQrInstance && cameraQrInstance.getState && cameraQrInstance.getState() === 2) {
-                try { cameraQrInstance.pause(true); } catch (e) {}
-            }
-
+            if ((scanPaused || inFlightScan) && !fromFile) return;
             const ticketId = extractTicketId(decodedText);
-            await submitTicketScan(ticketId);
+            if (!ticketId) return;
+
+            scanPaused = true;
+            inFlightScan = true;
+            lastDecodedValue = ticketId;
+            playScanBeep();
+
+            const statusEl = document.getElementById('camera-status');
+            if (statusEl) statusEl.textContent = `Verifying ${ticketId}...`;
+
+            try {
+                await submitTicketScan(ticketId);
+                if (statusEl) statusEl.textContent = `Last scanned: ${ticketId} — tap "Scan Next Ticket" to scan another.`;
+            } finally {
+                inFlightScan = false;
+            }
         }
 
         async function submitTicketScan(ticketId) {
