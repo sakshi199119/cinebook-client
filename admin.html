@@ -581,18 +581,36 @@
             </div>
         </div>
 
-        <!-- Recent Bookings (Admin Only) -->
+        <!-- Customer Bookings & Contact Data (Admin Only) -->
         <div class="card admin-only" style="overflow-x: auto;">
-            <h3><i data-lucide="ticket"></i> Recent Bookings</h3>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem;">
+                <h3 style="margin-bottom: 0;"><i data-lucide="ticket"></i> Customer Bookings (<span id="bookings-count">0</span>)</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                    <button type="button" id="export-confirmed-btn" class="btn-danger-sm" style="background: rgba(46,204,113,0.2); border-color: var(--success);">
+                        Download Confirmed CSV
+                    </button>
+                    <button type="button" id="export-all-btn" class="btn-danger-sm" style="background: rgba(255,255,255,0.08); border-color: var(--glass-border);">
+                        Download All CSV
+                    </button>
+                </div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;">
+                <input type="text" id="booking-search" placeholder="Search name, phone, email, or Ticket ID..." style="flex: 1; min-width: 220px; margin-bottom: 0;">
+                <select id="booking-status-filter" style="background: var(--bg-secondary); color: white; border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.75rem 0.9rem; font-size: 16px;">
+                    <option value="all">All Bookings</option>
+                    <option value="confirmed">Confirmed Only</option>
+                    <option value="pending">Pending Only</option>
+                </select>
+            </div>
             <table class="list-table">
                 <thead>
                     <tr>
                         <th>Ticket ID</th>
-                        <th>Customer</th>
-                        <th>Passes</th>
-                        <th>Amount</th>
-                        <th>Status</th>
-                        <th>Entry</th>
+                        <th>Name</th>
+                        <th>Phone</th>
+                        <th>Email</th>
+                        <th>Passes &amp; Amount</th>
+                        <th>Status / Entry</th>
                     </tr>
                 </thead>
                 <tbody id="bookings-table-body">
@@ -1404,29 +1422,90 @@
             }
         });
 
+        let allBookingsCache = [];
+
+        function renderBookingsTable() {
+            const tbody = document.getElementById('bookings-table-body');
+            const countEl = document.getElementById('bookings-count');
+            const searchTerm = (document.getElementById('booking-search')?.value || '').trim().toLowerCase();
+            const statusFilter = document.getElementById('booking-status-filter')?.value || 'all';
+
+            const filtered = allBookingsCache.filter(b => {
+                if (statusFilter !== 'all' && b.status !== statusFilter) return false;
+                if (!searchTerm) return true;
+                const haystack = [
+                    b.ticketId,
+                    b.userDetails?.name,
+                    b.userDetails?.phone,
+                    b.userDetails?.email,
+                    b.scannedBy
+                ].filter(Boolean).join(' ').toLowerCase();
+                return haystack.includes(searchTerm);
+            });
+
+            if (countEl) countEl.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="color: var(--text-secondary);">No matching bookings found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(b => {
+                const phone = b.userDetails?.phone || '';
+                const email = b.userDetails?.email || '';
+                const entryText = b.isUsed
+                    ? `Scanned${b.scannedBy ? ` (${escapeHtml(b.scannedBy)})` : ''}`
+                    : 'Unused';
+                return `
+                    <tr>
+                        <td style="font-weight: 700;">${escapeHtml(b.ticketId || '-')}</td>
+                        <td>${escapeHtml(b.userDetails?.name || '-')}</td>
+                        <td>${phone ? `<a href="tel:${escapeHtml(phone)}" style="color: #60a5fa; text-decoration: none;">${escapeHtml(phone)}</a>` : '-'}</td>
+                        <td>${email ? `<a href="mailto:${escapeHtml(email)}" style="color: #60a5fa; text-decoration: none; word-break: break-all;">${escapeHtml(email)}</a>` : '-'}</td>
+                        <td>${escapeHtml((b.seats || []).join(', '))}<br><span style="color: var(--success); font-weight: 600;">₹${b.totalAmount ?? 0}</span></td>
+                        <td><span class="badge ${b.status === 'confirmed' ? 'confirmed' : 'pending'}">${escapeHtml(b.status)}</span><br><span style="font-size: 0.78rem; color: var(--text-secondary);">${entryText}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
         async function fetchBookings() {
             try {
-                const res = await authFetch(`${API_BASE}/bookings`);
+                const res = await authFetch(`${API_BASE}/bookings?limit=all`);
                 const bookings = await res.json();
-                const tbody = document.getElementById('bookings-table-body');
-                if (!Array.isArray(bookings) || bookings.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="color: var(--text-secondary);">No bookings yet.</td></tr>';
-                    return;
-                }
-                tbody.innerHTML = bookings.map(b => `
-                    <tr>
-                        <td>${escapeHtml(b.ticketId || '-')}</td>
-                        <td>${escapeHtml(b.userDetails?.name || '-')}</td>
-                        <td>${escapeHtml((b.seats || []).join(', '))}</td>
-                        <td>₹${b.totalAmount ?? 0}</td>
-                        <td><span class="badge ${b.status === 'confirmed' ? 'confirmed' : 'pending'}">${escapeHtml(b.status)}</span></td>
-                        <td>${b.isUsed ? `Scanned${b.scannedBy ? ` (${escapeHtml(b.scannedBy)})` : ''}` : 'Unused'}</td>
-                    </tr>
-                `).join('');
+                allBookingsCache = Array.isArray(bookings) ? bookings : [];
+                renderBookingsTable();
             } catch (err) {
                 console.error('Bookings fetch error:', err);
             }
         }
+
+        async function downloadBookingsCsv(statusMode) {
+            try {
+                const url = statusMode === 'confirmed'
+                    ? `${API_BASE}/export-bookings?status=confirmed`
+                    : `${API_BASE}/export-bookings`;
+                const res = await authFetch(url);
+                if (!res.ok) throw new Error('Export failed');
+                const blob = await res.blob();
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `jskm-bookings-${statusMode}.csv`;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+            } catch (err) {
+                if (err.message !== 'Unauthorized') {
+                    alert('Could not download CSV: ' + err.message);
+                }
+            }
+        }
+
+        document.getElementById('booking-search').addEventListener('input', renderBookingsTable);
+        document.getElementById('booking-status-filter').addEventListener('change', renderBookingsTable);
+        document.getElementById('export-confirmed-btn').addEventListener('click', () => downloadBookingsCsv('confirmed'));
+        document.getElementById('export-all-btn').addEventListener('click', () => downloadBookingsCsv('all'));
 
         document.getElementById('refresh-stats').addEventListener('click', () => {
             fetchReports();
