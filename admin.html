@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Cinebook Admin | Ticket Scanner, Gates &amp; Reports</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest" defer></script>
@@ -28,10 +28,14 @@
             font-family: 'Outfit', sans-serif;
         }
 
+        html,
         body {
             background-color: var(--bg-primary);
             color: var(--text-primary);
             min-height: 100vh;
+            max-width: 100%;
+            overflow-x: hidden;
+            touch-action: manipulation;
         }
 
         .container {
@@ -98,6 +102,7 @@
             border-radius: 16px;
             padding: 2rem;
             backdrop-filter: blur(10px);
+            min-width: 0;
         }
 
         h3 {
@@ -116,6 +121,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 1rem;
         }
 
         .login-box {
@@ -130,6 +136,7 @@
             padding: 0.9rem 1rem;
             border-radius: 8px;
             color: white;
+            font-size: 16px;
             margin-bottom: 1rem;
             outline: none;
         }
@@ -313,8 +320,8 @@
 
         .inline-form-row {
             display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.75rem;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 0.65rem;
         }
 
         .list-table {
@@ -359,6 +366,38 @@
             font-size: 0.8rem;
             background: rgba(229, 9, 20, 0.2);
             border: 1px solid var(--accent-red);
+        }
+
+        @media (max-width: 640px) {
+            .container {
+                padding: 1rem;
+            }
+
+            header {
+                margin-bottom: 1.25rem;
+            }
+
+            h1 {
+                font-size: 1.2rem;
+            }
+
+            .card {
+                padding: 1.15rem;
+            }
+
+            .stats-grid {
+                gap: 0.75rem;
+            }
+
+            .stat-item {
+                padding: 1rem;
+            }
+
+            .list-table th,
+            .list-table td {
+                padding: 0.55rem 0.35rem;
+                font-size: 0.8rem;
+            }
         }
 
         @keyframes slideIn {

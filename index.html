@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>भव्य क्रिसमस महोत्सव 2026 पुणे | One-Day Show Ticket Booking</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -32,6 +32,13 @@
         };
     </script>
     <style>
+        html,
+        body {
+            max-width: 100%;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
         body {
             background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 45%, #fdf2f8 100%);
             color: #0f172a;
@@ -73,18 +80,18 @@
 
     <!-- Top Navigation Header -->
     <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-indigo-100 shadow-sm">
-        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-center sm:justify-between gap-3">
-            <!-- Brand Logo & Organizer Title -->
-            <div class="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3.5 text-center sm:text-left w-full sm:w-auto">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+            <!-- Brand Logo & Organizer Title (Left Logo + Centered 2-Line Title on Mobile) -->
+            <div class="flex flex-row items-center gap-3 w-full sm:w-auto">
                 <div
-                    class="w-16 h-16 rounded-full bg-white p-0 flex items-center justify-center shadow-md ring-2 ring-amber-400 shrink-0 overflow-hidden">
+                    class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white p-0 flex items-center justify-center shadow-md ring-2 ring-amber-400 shrink-0 overflow-hidden">
                     <img src="image/logo.png" alt="JHOLLYWOOD SANSKRITIK KALA MANCH PVT. LTD. Logo"
                         class="w-full h-full object-cover rounded-full"
                         onerror="this.onerror=null; this.src='https://placehold.co/120x120/ffffff/0f5132?text=JSKM';" />
                 </div>
-                <div>
+                <div class="flex-1 min-w-0 text-center sm:text-left">
                     <h1
-                        class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 leading-snug">
+                        class="text-[13px] sm:text-base font-extrabold tracking-tight text-slate-900 leading-tight">
                         JHOLLYWOOD SANSKRITIK<br class="sm:hidden" /> KALA MANCH PVT. LTD.
                     </h1>
                     <p class="text-[11px] text-slate-500 hidden sm:block">Jharkhand &bull; Live Cultural &amp; Grand
@@ -187,13 +194,13 @@
 
                             <div class="space-y-2.5">
                                 <input type="text" id="fullName" name="fullName" placeholder="Full Name" required
-                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-base sm:text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
                                 <input type="tel" id="phoneNumber" name="phoneNumber" placeholder="Phone Number"
                                     required
-                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-base sm:text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
                                 <input type="email" id="emailAddress" name="emailAddress" placeholder="Email Address"
                                     required
-                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                                    class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-base sm:text-sm font-medium focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
                                 <button type="submit" id="proceedBtn"
                                     class="w-full h-12 rounded-xl bg-gradient-to-r from-[#e50914] via-rose-600 to-orange-600 hover:from-[#c80812] hover:via-rose-700 hover:to-orange-700 disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.99] text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md shadow-rose-600/30 transition-all cursor-pointer flex items-center justify-center gap-2">
                                     <span id="proceedBtnText">PROCEED TO PAYMENT</span>
