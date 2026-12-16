@@ -234,26 +234,48 @@
 
         .result-card {
             display: none;
-            margin-top: 1rem;
+            margin-top: 0;
             padding: 1.5rem;
-            border-radius: 12px;
-            animation: slideIn 0.3s ease-out;
+            border-radius: 14px;
+            animation: slideIn 0.2s ease-out;
         }
 
         .result-card.success {
-            background: rgba(46, 204, 113, 0.1);
-            border: 1px solid var(--success);
+            background: rgba(46, 204, 113, 0.14);
+            border: 2px solid var(--success);
         }
 
         .result-card.error {
-            background: rgba(229, 9, 20, 0.1);
-            border: 1px solid var(--accent-red);
+            background: rgba(229, 9, 20, 0.14);
+            border: 2px solid var(--accent-red);
         }
 
         .result-header {
-            font-size: 1.2rem;
-            font-weight: 700;
+            font-size: 1.45rem;
+            font-weight: 800;
+            text-align: center;
+            padding-bottom: 0.9rem;
             margin-bottom: 1rem;
+            border-bottom: 1px solid var(--glass-border);
+            letter-spacing: 0.3px;
+        }
+
+        .ok-btn-success {
+            background: var(--success) !important;
+            color: #051b0e !important;
+            font-size: 1.05rem !important;
+            font-weight: 800 !important;
+            margin-top: 1.25rem;
+            padding: 0.95rem 1rem !important;
+        }
+
+        .ok-btn-error {
+            background: var(--accent-red) !important;
+            color: #ffffff !important;
+            font-size: 1.05rem !important;
+            font-weight: 800 !important;
+            margin-top: 1.25rem;
+            padding: 0.95rem 1rem !important;
         }
 
         .detail-row {
@@ -406,44 +428,48 @@
             <!-- Gate Scanner Card (Only shown when logged into a Gate Scanner account) -->
             <div id="scanner-card" class="card scanner-only hidden">
                 <h3><i data-lucide="scan"></i> Ticket Scanner</h3>
-                <div id="scan-result" class="result-card" style="margin-top: 0; margin-bottom: 1.25rem;">
+                <div id="scan-result" class="result-card" style="margin-bottom: 0.5rem;">
                     <div id="res-status" class="result-header"></div>
-                    <div class="detail-row"><span class="detail-label">Ticket ID</span><span id="res-id"></span></div>
-                    <div class="detail-row"><span class="detail-label">User</span><span id="res-user"></span></div>
-                    <div class="detail-row"><span class="detail-label">Event / Movie</span><span id="res-movie"></span></div>
-                    <div class="detail-row"><span class="detail-label">Passes / Seats</span><span id="res-seats"></span></div>
-                    <div class="detail-row"><span class="detail-label">Amount</span><span id="res-amount"></span></div>
-                    <div id="res-scan-time" class="detail-row"><span class="detail-label">Scanned At</span><span id="res-time"></span></div>
-                    <div id="res-scan-by" class="detail-row"><span class="detail-label">Scanned By</span><span id="res-by"></span></div>
-                    <button id="scan-new-btn" class="btn-secondary" style="margin-top: 1.25rem; font-size: 0.9rem;">
-                        Scan Next Ticket
+                    <div id="res-details-wrap">
+                        <div class="detail-row"><span class="detail-label">Ticket ID</span><span id="res-id" style="font-weight: 700;"></span></div>
+                        <div class="detail-row"><span class="detail-label">Attendee Name</span><span id="res-user" style="font-weight: 600;"></span></div>
+                        <div class="detail-row"><span class="detail-label">Event / Show</span><span id="res-movie"></span></div>
+                        <div class="detail-row"><span class="detail-label">Entry Ticket</span><span id="res-seats"></span></div>
+                        <div class="detail-row"><span class="detail-label">Amount Paid</span><span id="res-amount" style="font-weight: 700;"></span></div>
+                        <div id="res-scan-by" class="detail-row"><span class="detail-label">Scanned At Gate</span><span id="res-by" style="font-weight: 700;"></span></div>
+                        <div id="res-scan-time" class="detail-row"><span class="detail-label">Scanned Time</span><span id="res-time"></span></div>
+                    </div>
+                    <button type="button" id="scan-new-btn" class="ok-btn-success">
+                        OK
                     </button>
                 </div>
 
-                <div id="reader">
-                    <video id="scanner-video" autoplay playsinline muted></video>
-                    <div class="scan-overlay">
-                        <div class="scan-reticle"></div>
+                <div id="scanner-live-wrap">
+                    <div id="reader">
+                        <video id="scanner-video" autoplay playsinline muted></video>
+                        <div class="scan-overlay">
+                            <div class="scan-reticle"></div>
+                        </div>
                     </div>
-                </div>
-                <p id="camera-status" style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.75rem; text-align: center;"></p>
-                <div class="scanner-controls">
-                    <button type="button" id="retry-camera-btn" class="btn-secondary hidden">Start / Retry Camera</button>
-                    <button type="button" id="switch-camera-btn" class="btn-secondary hidden">Switch Camera</button>
-                    <button type="button" id="torch-btn" class="btn-secondary hidden">Flashlight: OFF</button>
-                </div>
+                    <p id="camera-status" style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.75rem; text-align: center;"></p>
+                    <div class="scanner-controls">
+                        <button type="button" id="retry-camera-btn" class="btn-secondary hidden">Start / Retry Camera</button>
+                        <button type="button" id="switch-camera-btn" class="btn-secondary hidden">Switch Camera</button>
+                        <button type="button" id="torch-btn" class="btn-secondary hidden">Flashlight: OFF</button>
+                    </div>
 
-                <div style="margin-top: 1.5rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
-                    <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem;">Or enter Ticket ID manually / upload QR image:</p>
-                    <div class="inline-form-row" style="margin-bottom: 0.75rem;">
-                        <input type="text" id="manual-ticket-id" placeholder="e.g. CB-A1B2C3D4" style="margin-bottom: 0;">
-                        <button id="manual-scan-btn" class="btn-secondary">Verify ID</button>
+                    <div style="margin-top: 1.5rem; border-top: 1px solid var(--glass-border); padding-top: 1.5rem;">
+                        <p style="color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem;">Or enter Ticket ID manually / upload QR image:</p>
+                        <div class="inline-form-row" style="margin-bottom: 0.75rem;">
+                            <input type="text" id="manual-ticket-id" placeholder="e.g. CB-A1B2C3D4" style="margin-bottom: 0;">
+                            <button id="manual-scan-btn" class="btn-secondary">Verify ID</button>
+                        </div>
+                        <input type="file" id="qr-input-file" accept="image/*" style="display: none;">
+                        <button id="upload-qr-btn" class="btn-secondary" style="font-size: 0.9rem;">
+                            <i data-lucide="image" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 5px;"></i>
+                            Upload QR Image
+                        </button>
                     </div>
-                    <input type="file" id="qr-input-file" accept="image/*" style="display: none;">
-                    <button id="upload-qr-btn" class="btn-secondary" style="font-size: 0.9rem;">
-                        <i data-lucide="image" style="width: 16px; height: 16px; vertical-align: middle; margin-right: 5px;"></i>
-                        Upload QR Image
-                    </button>
                 </div>
             </div>
 
@@ -624,28 +650,33 @@
 
         document.getElementById('scan-new-btn').addEventListener('click', () => {
             document.getElementById('scan-result').style.display = 'none';
+            document.getElementById('scanner-live-wrap').classList.remove('hidden');
             document.getElementById('qr-input-file').value = '';
             document.getElementById('manual-ticket-id').value = '';
             clearDetails();
             scanPaused = false;
-            lastDecodedValue = '';
+            inFlightScan = false;
             const statusEl = document.getElementById('camera-status');
-            if (activeStream && statusEl) {
-                statusEl.textContent = 'Camera ready — point at ticket QR code.';
+            if (activeStream) {
+                if (statusEl) statusEl.textContent = 'Camera ready — point at ticket QR code.';
+            } else {
+                startScanner(true);
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
         document.getElementById('manual-scan-btn').addEventListener('click', () => {
+            if (inFlightScan) return;
             const ticketId = document.getElementById('manual-ticket-id').value.trim();
-            if (ticketId) submitTicketScan(extractTicketId(ticketId));
+            if (ticketId) onScanSuccess(ticketId, true);
         });
 
         document.getElementById('manual-ticket-id').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
+                if (inFlightScan) return;
                 const ticketId = document.getElementById('manual-ticket-id').value.trim();
-                if (ticketId) submitTicketScan(extractTicketId(ticketId));
+                if (ticketId) onScanSuccess(ticketId, true);
             }
         });
 
@@ -849,14 +880,14 @@
                 if (videoDevices.length > 0 && videoDevices[selectedDeviceIdx]?.deviceId) {
                     videoConstraints = {
                         deviceId: { exact: videoDevices[selectedDeviceIdx].deviceId },
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 }
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
                     };
                 } else {
                     videoConstraints = {
                         facingMode: { ideal: 'environment' },
-                        width: { ideal: 1280 },
-                        height: { ideal: 720 }
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
                     };
                 }
 
@@ -909,16 +940,16 @@
             }
         }
 
-        function decodeCanvasWithJsQr(canvas, ctx) {
+        function decodeCanvasWithJsQr(canvas, ctx, invertMode = 'dontInvert') {
             if (typeof window.jsQR !== 'function') return null;
             const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const result = window.jsQR(imgData.data, canvas.width, canvas.height, {
-                inversionAttempts: 'attemptBoth'
+                inversionAttempts: invertMode
             });
             return result ? result.data : null;
         }
 
-        async function detectFromCanvas(canvas, ctx) {
+        async function detectFromCanvas(canvas, ctx, invertMode = 'attemptBoth') {
             if (barcodeDetector) {
                 try {
                     const codes = await barcodeDetector.detect(canvas);
@@ -929,12 +960,12 @@
                     barcodeDetector = false;
                 }
             }
-            return decodeCanvasWithJsQr(canvas, ctx);
+            return decodeCanvasWithJsQr(canvas, ctx, invertMode);
         }
 
         function scheduleNextScanFrame() {
             if (!activeStream) return;
-            scanLoopTimer = setTimeout(scanVideoFrame, 110);
+            scanLoopTimer = setTimeout(scanVideoFrame, 75);
         }
 
         async function scanVideoFrame() {
@@ -943,27 +974,44 @@
 
             if (!scanPaused && !inFlightScan && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
                 try {
-                    const vw = videoEl.videoWidth;
-                    const vh = videoEl.videoHeight;
-                    scanTick += 1;
-
                     let decoded = null;
-                    if (scanTick % 2 === 1) {
-                        // Pass 1: Full frame scaled to max 880px
-                        const scale = Math.min(1, 880 / Math.max(vw, vh));
-                        offscreenCanvas.width = Math.round(vw * scale);
-                        offscreenCanvas.height = Math.round(vh * scale);
-                        offscreenCtx.drawImage(videoEl, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
-                        decoded = await detectFromCanvas(offscreenCanvas, offscreenCtx);
-                    } else {
-                        // Pass 2: Zoomed center region (helps scan dense/far QRs cleanly)
-                        const cropSize = Math.round(Math.min(vw, vh) * 0.65);
-                        const sx = Math.round((vw - cropSize) / 2);
-                        const sy = Math.round((vh - cropSize) / 2);
-                        offscreenCanvas.width = 520;
-                        offscreenCanvas.height = 520;
-                        offscreenCtx.drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 520, 520);
-                        decoded = await detectFromCanvas(offscreenCanvas, offscreenCtx);
+
+                    // Fast hardware path: detect directly on video element (0 canvas copies!)
+                    if (barcodeDetector) {
+                        try {
+                            const codes = await barcodeDetector.detect(videoEl);
+                            if (codes && codes.length > 0 && codes[0].rawValue) {
+                                decoded = codes[0].rawValue;
+                            }
+                        } catch (e) {
+                            barcodeDetector = false;
+                        }
+                    }
+
+                    // Fast jsQR path (~10ms per frame)
+                    if (!decoded) {
+                        const vw = videoEl.videoWidth;
+                        const vh = videoEl.videoHeight;
+                        scanTick += 1;
+                        const invertMode = (scanTick % 6 === 0) ? 'attemptBoth' : 'dontInvert';
+
+                        if (scanTick % 3 !== 0) {
+                            // Fast center-reticle scan (360x360) for immediate lock
+                            const cropSize = Math.round(Math.min(vw, vh) * 0.7);
+                            const sx = Math.round((vw - cropSize) / 2);
+                            const sy = Math.round((vh - cropSize) / 2);
+                            offscreenCanvas.width = 360;
+                            offscreenCanvas.height = 360;
+                            offscreenCtx.drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 360, 360);
+                            decoded = decodeCanvasWithJsQr(offscreenCanvas, offscreenCtx, invertMode);
+                        } else {
+                            // Periodic full-frame scan (max 480px) if QR is slightly off-center
+                            const scale = Math.min(1, 480 / Math.max(vw, vh));
+                            offscreenCanvas.width = Math.round(vw * scale);
+                            offscreenCanvas.height = Math.round(vh * scale);
+                            offscreenCtx.drawImage(videoEl, 0, 0, offscreenCanvas.width, offscreenCanvas.height);
+                            decoded = decodeCanvasWithJsQr(offscreenCanvas, offscreenCtx, invertMode);
+                        }
                     }
 
                     if (decoded && !scanPaused && !inFlightScan) {
@@ -1036,7 +1084,9 @@
         }
 
         async function onScanSuccess(decodedText, fromFile = false) {
-            if ((scanPaused || inFlightScan) && !fromFile) return;
+            if (inFlightScan) return;
+            if (scanPaused && !fromFile) return;
+
             const ticketId = extractTicketId(decodedText);
             if (!ticketId) return;
 
@@ -1045,12 +1095,13 @@
             lastDecodedValue = ticketId;
             playScanBeep();
 
+            // Close/hide the live camera scanner immediately so duplicate frames cannot happen
+            document.getElementById('scanner-live-wrap').classList.add('hidden');
             const statusEl = document.getElementById('camera-status');
             if (statusEl) statusEl.textContent = `Verifying ${ticketId}...`;
 
             try {
                 await submitTicketScan(ticketId);
-                if (statusEl) statusEl.textContent = `Last scanned: ${ticketId} — tap "Scan Next Ticket" to scan another.`;
             } finally {
                 inFlightScan = false;
             }
@@ -1071,7 +1122,7 @@
                 }
             } catch (err) {
                 if (err.message !== 'Unauthorized') {
-                    alert('Scan failed: ' + err.message);
+                    showResult({ error: 'Network error while verifying ticket: ' + err.message });
                 }
             }
         }
@@ -1079,30 +1130,49 @@
         function showResult(data) {
             const card = document.getElementById('scan-result');
             const status = document.getElementById('res-status');
+            const detailsWrap = document.getElementById('res-details-wrap');
+            const okBtn = document.getElementById('scan-new-btn');
 
+            document.getElementById('scanner-live-wrap').classList.add('hidden');
             card.style.display = 'block';
             card.className = 'result-card ' + (data.error ? 'error' : 'success');
 
             if (data.error) {
-                status.innerHTML = `<span style="color: #e50914;">⚠ ${escapeHtml(data.error)}</span>`;
+                const errLower = String(data.error).toLowerCase();
+                const heading = errLower.includes('already used')
+                    ? '✕ TICKET ALREADY USED'
+                    : `✕ ${escapeHtml(String(data.error).toUpperCase())}`;
+                status.innerHTML = `<span style="color: var(--accent-red);">${heading}</span>`;
+                okBtn.className = 'ok-btn-error';
+
                 if (data.details) {
+                    detailsWrap.classList.remove('hidden');
                     fillDetails(data.details);
+                    document.getElementById('res-scan-by').style.display = 'flex';
+                    document.getElementById('res-by').textContent = data.scannedBy || data.details.scannedBy || 'Previous Gate';
+                    document.getElementById('res-by').style.color = 'var(--accent-red)';
                     document.getElementById('res-scan-time').style.display = 'flex';
-                    document.getElementById('res-time').textContent = data.details.scannedAt
-                        ? new Date(data.details.scannedAt).toLocaleString()
+                    document.getElementById('res-time').textContent = (data.scannedAt || data.details.scannedAt)
+                        ? new Date(data.scannedAt || data.details.scannedAt).toLocaleString()
                         : '-';
                     document.getElementById('res-time').style.color = 'var(--accent-red)';
-                    document.getElementById('res-scan-by').style.display = 'flex';
-                    document.getElementById('res-by').textContent = data.scannedBy || data.details.scannedBy || '-';
                 } else {
+                    detailsWrap.classList.add('hidden');
                     clearDetails();
                 }
             } else {
-                status.innerHTML = `<span style="color: var(--success);">✓ SCANNED SUCCESSFULLY — ENTRY APPROVED</span>`;
+                status.innerHTML = `<span style="color: var(--success);">✓ TICKET APPROVED</span>`;
+                okBtn.className = 'ok-btn-success';
+                detailsWrap.classList.remove('hidden');
                 fillDetails(data.details);
-                document.getElementById('res-scan-time').style.display = 'none';
                 document.getElementById('res-scan-by').style.display = 'flex';
                 document.getElementById('res-by').textContent = data.details?.scannedBy || userGate || '-';
+                document.getElementById('res-by').style.color = 'var(--success)';
+                document.getElementById('res-scan-time').style.display = 'flex';
+                document.getElementById('res-time').textContent = data.details?.scannedAt
+                    ? new Date(data.details.scannedAt).toLocaleString()
+                    : new Date().toLocaleString();
+                document.getElementById('res-time').style.color = 'var(--success)';
             }
 
             card.scrollIntoView({ behavior: 'smooth', block: 'center' });
