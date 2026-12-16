@@ -281,14 +281,29 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    let lastTicketData = null;
+
     function openTicketModal({ ticketId, qrCode, name, qty, totalAmount }) {
+        lastTicketData = {
+            ticketId,
+            qrCode,
+            name,
+            qty,
+            totalAmount,
+            movieTitle: state.movieTitle,
+            showTime: state.showTime,
+            venue: state.venue,
+            passesLabel: `${state.passLabel} × ${qty}`,
+            paidLabel: `₹${Number(totalAmount).toLocaleString('en-IN')}`
+        };
+
         document.getElementById('modalShowTitle').textContent = state.movieTitle;
         document.getElementById('modalName').textContent = name;
         document.getElementById('modalBookingId').textContent = ticketId;
         document.getElementById('modalTime').textContent = state.showTime;
         document.getElementById('modalVenue').textContent = state.venue;
-        document.getElementById('modalPasses').textContent = `${state.passLabel} × ${qty}`;
-        document.getElementById('modalPaid').textContent = `₹${Number(totalAmount).toLocaleString('en-IN')}`;
+        document.getElementById('modalPasses').textContent = lastTicketData.passesLabel;
+        document.getElementById('modalPaid').textContent = lastTicketData.paidLabel;
 
         const qrContainer = document.getElementById('modalQrContainer');
         qrContainer.innerHTML = '';
@@ -303,6 +318,237 @@ document.addEventListener('DOMContentLoaded', () => {
         ticketModal.classList.remove('hidden');
         ticketModal.classList.add('flex');
     }
+
+    function loadImageSafe(src) {
+        return new Promise((resolve) => {
+            if (!src) return resolve(null);
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+        const words = String(text || '').split(/\s+/);
+        let line = '';
+        let curY = y;
+        for (const word of words) {
+            const test = line ? `${line} ${word}` : word;
+            if (ctx.measureText(test).width > maxWidth && line) {
+                ctx.fillText(line, x, curY);
+                line = word;
+                curY += lineHeight;
+            } else {
+                line = test;
+            }
+        }
+        if (line) {
+            ctx.fillText(line, x, curY);
+            curY += lineHeight;
+        }
+        return curY;
+    }
+
+    function drawRoundedBox(ctx, x, y, w, h, r) {
+        if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(x, y, w, h, r);
+            return;
+        }
+        const radius = Array.isArray(r) ? r[0] : r;
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+    }
+
+    async function renderTicketPngBlob(ticket) {
+        const W = 840;
+        const H = 1140;
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Outer background
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(0, 0, W, H);
+
+        // Card container
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        drawRoundedBox(ctx, 30, 30, W - 60, H - 60, 28);
+        ctx.fill();
+        ctx.stroke();
+
+        // Top banner gradient
+        const grad = ctx.createLinearGradient(30, 30, W - 30, 175);
+        grad.addColorStop(0, '#1d4ed8');
+        grad.addColorStop(0.55, '#4338ca');
+        grad.addColorStop(1, '#e50914');
+        ctx.save();
+        ctx.beginPath();
+        drawRoundedBox(ctx, 30, 30, W - 60, 145, [28, 28, 0, 0]);
+        ctx.clip();
+        ctx.fillStyle = grad;
+        ctx.fillRect(30, 30, W - 60, 145);
+        ctx.restore();
+
+        // Circular logo + header text
+        const [logoImg, qrImg] = await Promise.all([
+            loadImageSafe('image/logo.png'),
+            loadImageSafe(ticket.qrCode)
+        ]);
+
+        if (logoImg) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(105, 102, 42, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.clip();
+            ctx.drawImage(logoImg, 63, 60, 84, 84);
+            ctx.restore();
+        }
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = 'bold 18px Inter, Arial, sans-serif';
+        ctx.fillText('OFFICIAL ENTRY E-TICKET', 170, 86);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 21px Inter, Arial, sans-serif';
+        ctx.fillText('JHOLLYWOOD SANSKRITIK KALA MANCH PVT. LTD.', 170, 118);
+
+        // Event title & date
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 30px Inter, Arial, sans-serif';
+        ctx.fillText(ticket.movieTitle, 65, 230);
+
+        ctx.fillStyle = '#1d4ed8';
+        ctx.font = 'bold 20px Inter, Arial, sans-serif';
+        ctx.fillText(`20 दिसम्बर 2026, रविवार  •  ${ticket.showTime}`, 65, 268);
+
+        // Details box
+        ctx.fillStyle = '#f8fafc';
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        drawRoundedBox(ctx, 60, 298, W - 120, 315, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        // Attendee & Booking ID
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 17px Inter, Arial, sans-serif';
+        ctx.fillText('Attendee Name', 90, 336);
+        ctx.fillText('Booking ID', 475, 336);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 24px Inter, Arial, sans-serif';
+        ctx.fillText(String(ticket.name || '-').slice(0, 24), 90, 368);
+
+        ctx.fillStyle = '#e50914';
+        ctx.font = 'bold 26px monospace';
+        ctx.fillText(ticket.ticketId, 475, 368);
+
+        // Venue
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 17px Inter, Arial, sans-serif';
+        ctx.fillText('कार्यक्रम स्थल (Venue)', 90, 420);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 20px Inter, Arial, sans-serif';
+        drawWrappedText(ctx, ticket.venue, 90, 450, W - 180, 28);
+
+        // Passes & Paid
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 17px Inter, Arial, sans-serif';
+        ctx.fillText('Entry Ticket', 90, 535);
+        ctx.fillText('Amount Paid', 475, 535);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 23px Inter, Arial, sans-serif';
+        ctx.fillText(ticket.passesLabel, 90, 568);
+
+        ctx.fillStyle = '#059669';
+        ctx.font = 'bold 28px Inter, Arial, sans-serif';
+        ctx.fillText(ticket.paidLabel, 475, 570);
+
+        // Perforated divider
+        ctx.save();
+        ctx.setLineDash([12, 10]);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(65, 650);
+        ctx.lineTo(W - 65, 650);
+        ctx.stroke();
+        ctx.restore();
+
+        // QR Code frame
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        drawRoundedBox(ctx, 245, 682, 350, 350, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        if (qrImg) {
+            ctx.drawImage(qrImg, 265, 702, 310, 310);
+        }
+
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 19px Inter, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Scan at Entrance Gate • Valid for one-time scan only', W / 2, 1072);
+        ctx.textAlign = 'left';
+
+        return new Promise((resolve) => {
+            canvas.toBlob((blob) => resolve(blob), 'image/png');
+        });
+    }
+
+    document.getElementById('downloadTicketBtn').addEventListener('click', async () => {
+        if (!lastTicketData) return;
+        const btn = document.getElementById('downloadTicketBtn');
+        const originalHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = 'Preparing Ticket Image...';
+
+        try {
+            const blob = await renderTicketPngBlob(lastTicketData);
+            if (!blob) throw new Error('Could not generate image');
+            const fileName = `JSKM-Ticket-${lastTicketData.ticketId || 'pass'}.png`;
+            const blobUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+
+            btn.textContent = 'Saved to Device ✓';
+            setTimeout(() => {
+                btn.innerHTML = originalHtml;
+            }, 2200);
+        } catch (err) {
+            console.error('Ticket download error:', err);
+            alert('Could not download ticket image. Please take a screenshot.');
+            btn.innerHTML = originalHtml;
+        } finally {
+            btn.disabled = false;
+        }
+    });
 
     function closeTicketModal() {
         ticketModal.classList.add('hidden');
@@ -340,7 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const copyBtn = document.getElementById('copyBtn');
             copyBtn.textContent = 'Copied ✓';
             setTimeout(() => {
-                copyBtn.textContent = 'Copy Pass Info';
+                copyBtn.textContent = 'Copy Ticket Info';
             }, 2000);
         } catch (err) {
             console.error('Copy failed:', err);

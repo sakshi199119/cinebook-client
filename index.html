@@ -475,15 +475,21 @@
                 </div>
 
                 <!-- Modal Action Buttons -->
-                <div class="grid grid-cols-2 gap-3 pt-1">
-                    <button type="button" id="copyBtn"
-                        class="h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-slate-800 transition cursor-pointer">
-                        Copy Pass Info
+                <div class="space-y-2.5 pt-1">
+                    <button type="button" id="downloadTicketBtn"
+                        class="w-full h-11 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-xs font-extrabold text-white shadow-md transition cursor-pointer flex items-center justify-center gap-2">
+                        <span>Download Ticket (Save to Gallery)</span>
                     </button>
-                    <button type="button" id="closeModalDone"
-                        class="h-11 rounded-2xl bg-gradient-to-r from-[#e50914] to-rose-600 hover:from-[#c80812] hover:to-rose-700 text-xs font-extrabold text-white shadow-md transition cursor-pointer">
-                        Done
-                    </button>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" id="copyBtn"
+                            class="h-11 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-slate-800 transition cursor-pointer">
+                            Copy Ticket Info
+                        </button>
+                        <button type="button" id="closeModalDone"
+                            class="h-11 rounded-2xl bg-gradient-to-r from-[#e50914] to-rose-600 hover:from-[#c80812] hover:to-rose-700 text-xs font-extrabold text-white shadow-md transition cursor-pointer">
+                            Done
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
