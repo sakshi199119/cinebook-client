@@ -91,74 +91,15 @@ router.get('/me', authScannerOrAdmin, (req, res) => {
     });
 });
 
-// GET /api/admin/bookings - View all customer bookings with contact details (Admin only)
+// GET /api/admin/bookings - View recent bookings (Admin only)
 router.get('/bookings', authAdmin, async (req, res) => {
     try {
-        const filter = req.query.status === 'confirmed' ? { status: 'confirmed' } : {};
-        const rawLimit = req.query.limit === 'all' ? 0 : Math.min(Math.max(Number(req.query.limit) || 1000, 1), 10000);
-        const query = Booking.find(filter)
+        const bookings = await Booking.find()
             .select('-qrCodeDataURL')
             .sort({ createdAt: -1 })
+            .limit(100)
             .populate({ path: 'showId', populate: { path: 'movieId' } });
-        if (rawLimit > 0) query.limit(rawLimit);
-        const bookings = await query;
         res.json(bookings);
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-const csvEscape = (value) => {
-    const str = String(value ?? '').replace(/\r?\n/g, ' ');
-    return `"${str.replace(/"/g, '""')}"`;
-};
-
-// GET /api/admin/export-bookings - Download bookings + customer contact info as CSV/Excel (Admin only)
-router.get('/export-bookings', authAdmin, async (req, res) => {
-    try {
-        const filter = req.query.status === 'confirmed' ? { status: 'confirmed' } : {};
-        const bookings = await Booking.find(filter)
-            .select('-qrCodeDataURL')
-            .sort({ createdAt: -1 })
-            .populate({ path: 'showId', populate: { path: 'movieId' } });
-
-        const headers = [
-            'Ticket ID',
-            'Status',
-            'Customer Name',
-            'Phone Number',
-            'Email Address',
-            'Event',
-            'Passes',
-            'Quantity',
-            'Amount (INR)',
-            'Entry Status',
-            'Scanned Gate',
-            'Scanned Time',
-            'Booked At'
-        ];
-
-        const rows = bookings.map(b => [
-            b.ticketId || '-',
-            b.status || 'pending',
-            b.userDetails?.name || '-',
-            b.userDetails?.phone || '-',
-            b.userDetails?.email || '-',
-            b.showId?.movieId?.title || '-',
-            (b.seats || []).join('; '),
-            b.quantity || (b.seats ? b.seats.length : 1),
-            b.totalAmount ?? 0,
-            b.isUsed ? 'Scanned' : 'Unused',
-            b.scannedBy || '-',
-            b.scannedAt ? new Date(b.scannedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-',
-            b.createdAt ? new Date(b.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'
-        ].map(csvEscape).join(','));
-
-        const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
-        const suffix = req.query.status === 'confirmed' ? 'confirmed' : 'all';
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename="jskm-bookings-${suffix}.csv"`);
-        res.send(csvContent);
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
