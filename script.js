@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (schedTimeEl) schedTimeEl.textContent = state.showTime;
         if (heroVenueEl) heroVenueEl.textContent = state.venue;
         if (schedVenueEl) schedVenueEl.textContent = state.venue;
-        if (passNameEl) passNameEl.textContent = state.passLabel;
+        if (passNameEl) passNameEl.textContent = state.passLabel === 'Entry Ticket' ? 'Entry Ticket Price' : state.passLabel;
         if (unitLabelEl) {
             unitLabelEl.textContent = `₹${state.unitPrice.toLocaleString('en-IN')}`;
         }
