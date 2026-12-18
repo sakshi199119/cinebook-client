@@ -303,11 +303,22 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('upiGpayBtn').href = `tez://upi/pay${upiQuery}`;
         document.getElementById('upiPhonepeBtn').href = `phonepe://pay${upiQuery}`;
         document.getElementById('upiPaytmBtn').href = `paytmmp://pay${upiQuery}`;
-        document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} Now (Open UPI App)`;
+        document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} Now (Any UPI App)`;
+        const confirmBtn = document.getElementById('confirmUpiBtn');
+        confirmBtn.classList.remove('ring-4', 'ring-emerald-300', 'animate-pulse');
+        confirmBtn.textContent = 'Step 2: I Have Paid — Get My Ticket';
         upiErrorBox.classList.add('hidden');
         upiModal.classList.remove('hidden');
         upiModal.classList.add('flex');
     }
+
+    document.querySelectorAll('.upi-launch-link').forEach((el) => {
+        el.addEventListener('click', () => {
+            const confirmBtn = document.getElementById('confirmUpiBtn');
+            confirmBtn.classList.add('ring-4', 'ring-emerald-300', 'animate-pulse');
+            confirmBtn.textContent = '✓ Done Paying? Tap Here to Get Ticket';
+        });
+    });
 
     function closeUpiPaymentModal() {
         upiModal.classList.add('hidden');

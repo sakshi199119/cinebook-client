@@ -380,71 +380,65 @@
         <div
             class="relative w-full max-w-md bg-white border border-indigo-100 rounded-3xl overflow-hidden shadow-2xl my-auto animate-[fadeIn_0.2s_ease-out]">
             <div
-                class="bg-gradient-to-r from-orange-600 via-[#e50914] to-rose-600 px-5 py-4 flex items-center justify-between">
+                class="bg-gradient-to-r from-orange-600 via-[#e50914] to-rose-600 px-5 py-3.5 flex items-center justify-between">
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-200">1-Tap UPI Payment</p>
-                    <h4 class="text-sm font-black text-white" id="upiMerchantHeading">M/S.TUNEBOSS</h4>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-200">Easy 2-Step UPI Payment</p>
+                    <h4 class="text-base font-black text-white">Pay <span id="upiPayAmount">₹350</span> &bull; <span id="upiMerchantHeading" class="text-xs font-bold text-amber-100">M/S.TUNEBOSS</span></h4>
                 </div>
                 <button type="button" id="closeUpiModalBtn" aria-label="Close payment window"
                     class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/30 text-white font-bold flex items-center justify-center transition">&#10005;</button>
             </div>
 
-            <div class="p-5 space-y-4">
-                <div class="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-700">Pay Exact Amount:</span>
-                    <span id="upiPayAmount" class="text-xl font-black text-[#e50914]">₹350</span>
-                </div>
-
-                <!-- Single-Phone 1-Tap UPI App Launchers -->
-                <div class="space-y-2">
+            <div class="p-4 space-y-3.5">
+                <!-- Step 1: Open Payment App -->
+                <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-3 space-y-2">
+                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-800">Step 1: Choose App to Pay <span id="upiInstructionAmount">₹350</span></p>
                     <a id="upiAppPayBtn" href="#"
-                        class="w-full h-12 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md flex items-center justify-center gap-2 transition">
-                        <span id="upiAppPayBtnText">Pay ₹350 Now (Open UPI App)</span>
+                        class="upi-launch-link w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-extrabold text-xs sm:text-sm tracking-wide uppercase shadow-md flex items-center justify-center transition">
+                        <span id="upiAppPayBtnText">Pay ₹350 Now (Any UPI App)</span>
                     </a>
                     <div class="grid grid-cols-3 gap-2">
                         <a id="upiGpayBtn" href="#"
-                            class="h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center transition">GPay</a>
+                            class="upi-launch-link h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center transition">GPay</a>
                         <a id="upiPhonepeBtn" href="#"
-                            class="h-10 rounded-xl bg-[#5f259f] hover:bg-[#4c1d80] text-white text-xs font-bold flex items-center justify-center transition">PhonePe</a>
+                            class="upi-launch-link h-10 rounded-xl bg-[#5f259f] hover:bg-[#4c1d80] text-white text-xs font-bold flex items-center justify-center transition">PhonePe</a>
                         <a id="upiPaytmBtn" href="#"
-                            class="h-10 rounded-xl bg-[#00baf2] hover:bg-[#009fd0] text-slate-950 text-xs font-extrabold flex items-center justify-center transition">Paytm</a>
+                            class="upi-launch-link h-10 rounded-xl bg-[#00baf2] hover:bg-[#009fd0] text-slate-950 text-xs font-extrabold flex items-center justify-center transition">Paytm</a>
                     </div>
                 </div>
 
-                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center space-y-2.5">
-                    <a id="upiQrLink" href="#" class="inline-block group" title="Tap QR to open your UPI payment app">
-                        <img id="upiQrImg" src="image/upi-qr.jpg" alt="Tap QR to open UPI App"
-                            class="w-44 h-44 mx-auto rounded-2xl border-2 border-indigo-200 group-hover:border-[#e50914] shadow-sm bg-white p-1.5 object-contain transition" />
-                        <span class="inline-block mt-1.5 text-[11px] font-extrabold text-blue-700 underline">
-                            Tap QR or buttons above on this phone &rarr;
-                        </span>
+                <!-- Compact QR / Copy Backup Row -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center gap-3">
+                    <a id="upiQrLink" href="#" class="upi-launch-link shrink-0" title="Tap QR to open UPI app">
+                        <img id="upiQrImg" src="image/upi-qr.jpg" alt="UPI QR"
+                            class="w-24 h-24 rounded-xl border border-indigo-200 bg-white p-1 object-contain" />
                     </a>
-
-                    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
-                        <span id="upiIdLabel"
-                            class="text-xs font-mono font-bold text-slate-800 bg-white border border-slate-300 px-2.5 py-1 rounded-lg select-all">MSTUNEBOSS.eazypay@icici</span>
-                        <button type="button" id="copyUpiIdBtn"
-                            class="text-[11px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
-                            Copy UPI ID
-                        </button>
-                        <a id="saveUpiQrBtn" href="image/upi-qr.jpg" download="JSKM-UPI-QR.png"
-                            class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
-                            Save QR
-                        </a>
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                        <p class="text-[11px] font-bold text-slate-700">Or Scan / Save QR / Copy UPI:</p>
+                        <p id="upiIdLabel"
+                            class="text-[11px] font-mono font-bold text-slate-900 bg-white border border-slate-300 px-2 py-1 rounded-lg truncate select-all">MSTUNEBOSS.eazypay@icici</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" id="copyUpiIdBtn"
+                                class="text-[11px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                                Copy UPI ID
+                            </button>
+                            <a id="saveUpiQrBtn" href="image/upi-qr.jpg" download="JSKM-UPI-QR.png"
+                                class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+                                Save QR
+                            </a>
+                        </div>
                     </div>
-                    <p class="text-[11px] text-slate-600 leading-relaxed">
-                        <strong id="upiInstructionAmount" class="text-slate-900">₹350</strong> autofills in your UPI app. Or scan from a second phone / save QR to Gallery.
-                    </p>
                 </div>
 
-                <form id="upiConfirmForm" novalidate class="space-y-3">
+                <!-- Step 2: Get Ticket -->
+                <form id="upiConfirmForm" novalidate class="space-y-2">
                     <div id="upiErrorBox"
                         class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-xs text-rose-700 font-semibold">
                     </div>
 
                     <button type="submit" id="confirmUpiBtn"
-                        class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md transition cursor-pointer">
-                        I Have Completed Payment &mdash; Get Ticket
+                        class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 text-white font-extrabold text-xs sm:text-sm tracking-wide uppercase shadow-md transition cursor-pointer">
+                        Step 2: I Have Paid &mdash; Get My Ticket
                     </button>
                 </form>
             </div>
@@ -573,7 +567,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=20261218"></script>
+    <script src="script.js?v=20261218b"></script>
 </body>
 
 </html>

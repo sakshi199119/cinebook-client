@@ -422,8 +422,7 @@ router.post('/create-upi-order', async (req, res) => {
 
         const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
         const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
-        const txRef = `JSKM${String(booking._id).slice(-8).toUpperCase()}`;
-        const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiMerchantName)}&tr=${txRef}&am=${Number(prep.totalAmount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('JSKM Entry Ticket')}`;
+        const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiMerchantName)}&am=${Number(prep.totalAmount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('JSKM Ticket')}`;
         const upiQrDataUrl = await QRCode.toDataURL(upiUri, {
             width: 280,
             margin: 2,
