@@ -329,21 +329,25 @@ router.post('/create-upi-order', async (req, res) => {
         const QRCode = require('qrcode');
         const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
         const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
+        const isDefaultEazypay = upiId.toLowerCase() === 'mstuneboss.eazypay@icici';
         const upiTr = process.env.UPI_TR !== undefined
             ? process.env.UPI_TR
-            : (upiId.toLowerCase() === 'mstuneboss.eazypay@icici' ? 'EZYS9999940280' : '');
+            : (isDefaultEazypay ? 'EZYS9999940280' : '');
         const upiMc = process.env.UPI_MC !== undefined
             ? process.env.UPI_MC
-            : (upiId.toLowerCase() === 'mstuneboss.eazypay@icici' ? 'NULL' : '');
-        const params = new URLSearchParams({
-            pa: upiId,
-            pn: upiMerchantName,
-            am: Number(prep.totalAmount).toFixed(2),
-            cu: 'INR'
-        });
-        if (upiTr) params.set('tr', upiTr);
-        if (upiMc) params.set('mc', upiMc);
-        const upiUri = `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+            : (isDefaultEazypay ? 'NULL' : '');
+        const safePn = isDefaultEazypay
+            ? 'M/S.TUNEBOSS%20'
+            : encodeURIComponent(upiMerchantName);
+        const queryParts = [
+            `pa=${upiId}`,
+            `pn=${safePn}`,
+            ...(upiTr ? [`tr=${encodeURIComponent(upiTr)}`] : []),
+            'cu=INR',
+            ...(upiMc ? [`mc=${encodeURIComponent(upiMc)}`] : []),
+            `am=${Number(prep.totalAmount).toFixed(2)}`
+        ];
+        const upiUri = `upi://pay?${queryParts.join('&')}`;
         const upiQrDataUrl = await QRCode.toDataURL(upiUri, {
             width: 280,
             margin: 2,
