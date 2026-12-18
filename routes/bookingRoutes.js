@@ -6,8 +6,7 @@ const Show = require('../models/Show');
 const Booking = require('../models/Booking');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
-const QRCode = require('qrcode');
-const { sendBookingEmail } = require('../services/emailService');
+const { finalizeConfirmedBooking } = require('../services/bookingConfirmationService');
 
 const MAX_SEATS_PER_BOOKING = 10;
 const MAX_PASSES_PER_BOOKING = 20;
@@ -59,100 +58,7 @@ const sortSeatNumbers = (seats) => {
     });
 };
 
-const finalizeConfirmedBooking = async ({ bookingId, razorpayOrderId, razorpayPaymentId, utrNumber }) => {
-    const query = bookingId ? { _id: bookingId } : { razorpayOrderId };
-    const existing = await Booking.findOne(query).populate({
-        path: 'showId',
-        populate: { path: 'movieId' }
-    });
-
-    if (!existing) {
-        const err = new Error('Booking order not found.');
-        err.statusCode = 404;
-        throw err;
-    }
-
-    if (existing.status === 'confirmed') {
-        return {
-            alreadyConfirmed: true,
-            bookingId: existing._id,
-            ticketId: existing.ticketId,
-            qrCode: existing.qrCodeDataURL
-        };
-    }
-
-    const ticketId = existing.ticketId || 'CB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-    const movieTitle = existing.showId?.movieId?.title || 'भव्य क्रिसमस महोत्सव 2026 पुणे';
-    const showTime = existing.showId?.time || '';
-
-    const qrCodeDataURL = await QRCode.toDataURL(ticketId, {
-        width: 260,
-        margin: 2,
-        errorCorrectionLevel: 'M'
-    });
-
-    const updateFields = {
-        status: 'confirmed',
-        razorpayPaymentId,
-        ticketId,
-        qrCodeDataURL
-    };
-    if (utrNumber) {
-        updateFields.utrNumber = utrNumber;
-    }
-
-    // Atomic transition from pending -> confirmed to prevent duplicate emails/bookings
-    const confirmed = await Booking.findOneAndUpdate(
-        { _id: existing._id, status: { $ne: 'confirmed' } },
-        updateFields,
-        { new: true }
-    );
-
-    if (!confirmed) {
-        const refreshed = await Booking.findById(existing._id);
-        return {
-            alreadyConfirmed: true,
-            bookingId: refreshed._id,
-            ticketId: refreshed.ticketId,
-            qrCode: refreshed.qrCodeDataURL
-        };
-    }
-
-    const seatUpdateResult = await Seat.updateMany(
-        { showId: existing.showId._id, seatNumber: { $in: existing.seats } },
-        { status: 'booked', lockedBy: null, lockedUntil: null }
-    );
-
-    if (!seatUpdateResult.matchedCount) {
-        await Show.updateOne(
-            { _id: existing.showId._id },
-            { $inc: { bookedCount: existing.quantity || 1 } }
-        );
-    }
-
-    const emailSent = await sendBookingEmail({
-        bookingId: confirmed._id,
-        ticketId,
-        userDetails: confirmed.userDetails,
-        movieTitle,
-        time: showTime,
-        seats: confirmed.seats,
-        totalAmount: confirmed.totalAmount,
-        razorpayPaymentId,
-        qrCodeDataURL
-    });
-
-    if (emailSent) {
-        await Booking.updateOne({ _id: confirmed._id }, { ticketEmailSent: true });
-    }
-
-    return {
-        alreadyConfirmed: false,
-        bookingId: confirmed._id,
-        ticketId,
-        qrCode: qrCodeDataURL
-    };
-};
+// Shared confirmation/QR/email finalizer imported from ../services/bookingConfirmationService
 
 // GET /api/bookings/config - Public frontend configuration
 router.get('/config', (req, res) => {
@@ -420,6 +326,7 @@ router.post('/create-upi-order', async (req, res) => {
             userDetails: prep.userDetails
         });
 
+        const QRCode = require('qrcode');
         const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
         const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
         const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiMerchantName)}&am=${Number(prep.totalAmount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('JSKM Ticket')}`;
@@ -443,47 +350,76 @@ router.post('/create-upi-order', async (req, res) => {
     }
 });
 
-// POST /api/bookings/confirm-upi - Issue E-Ticket on 1-tap payment confirmation
+// POST /api/bookings/confirm-upi - Mark UPI booking as pending_verification (requires Admin approval before QR release)
 router.post('/confirm-upi', async (req, res) => {
     try {
-        const { bookingOrderId, utrNumber } = req.body || {};
+        const { bookingOrderId } = req.body || {};
         if (!mongoose.Types.ObjectId.isValid(bookingOrderId)) {
             return res.status(400).json({ error: 'Invalid booking order ID.' });
         }
 
-        const cleanedUtr = String(utrNumber || '').replace(/\s+/g, '').trim();
-        if (cleanedUtr) {
-            if (!/^\d{12}$/.test(cleanedUtr)) {
-                return res.status(400).json({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' });
-            }
-            const duplicate = await Booking.findOne({
-                utrNumber: cleanedUtr,
-                _id: { $ne: bookingOrderId }
-            });
-            if (duplicate) {
-                return res.status(409).json({
-                    error: 'This 12-digit UTR number has already been used for another ticket.'
-                });
-            }
+        const existing = await Booking.findById(bookingOrderId);
+        if (!existing) {
+            return res.status(404).json({ error: 'Booking order not found.' });
         }
 
-        const result = await finalizeConfirmedBooking({
-            bookingId: bookingOrderId,
-            razorpayPaymentId: cleanedUtr ? `UPI:${cleanedUtr}` : `UPI:${bookingOrderId}`,
-            utrNumber: cleanedUtr || undefined
-        });
+        if (existing.status === 'confirmed') {
+            return res.json({
+                status: 'confirmed',
+                bookingId: existing._id,
+                ticketId: existing.ticketId,
+                qrCode: existing.qrCodeDataURL
+            });
+        }
+
+        if (existing.status === 'cancelled' || existing.status === 'failed') {
+            return res.status(400).json({ error: 'This booking was rejected or cancelled. Please place a new booking.' });
+        }
+
+        await Booking.updateOne(
+            { _id: existing._id, status: 'pending' },
+            { status: 'pending_verification' }
+        );
 
         res.json({
-            message: 'Booking confirmed',
-            bookingId: result.bookingId,
-            ticketId: result.ticketId,
-            qrCode: result.qrCode
+            status: 'pending_verification',
+            bookingId: existing._id,
+            message: 'Payment submitted! Waiting for organizer verification.'
         });
     } catch (err) {
-        if (err.code === 11000) {
-            return res.status(409).json({ error: 'This UTR number is already used for another booking.' });
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /api/bookings/upi-status/:bookingOrderId - Poll verification & return ticket once Admin approves
+router.get('/upi-status/:bookingOrderId', async (req, res) => {
+    try {
+        const { bookingOrderId } = req.params;
+        const { userId } = req.query;
+        if (!mongoose.Types.ObjectId.isValid(bookingOrderId) || !userId) {
+            return res.status(400).json({ error: 'Invalid request.' });
         }
-        res.status(err.statusCode || 500).json({ error: err.message });
+
+        const booking = await Booking.findOne({ _id: bookingOrderId, userId });
+        if (!booking) {
+            return res.status(404).json({ error: 'Booking not found.' });
+        }
+
+        if (booking.status === 'confirmed') {
+            return res.json({
+                status: 'confirmed',
+                bookingId: booking._id,
+                ticketId: booking.ticketId,
+                qrCode: booking.qrCodeDataURL
+            });
+        }
+
+        res.json({
+            status: booking.status,
+            bookingId: booking._id
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
 });
 

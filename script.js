@@ -280,13 +280,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const upiModal = document.getElementById('upiPaymentModal');
     const upiErrorBox = document.getElementById('upiErrorBox');
     let pendingUpiCheckout = null;
+    let upiPollTimer = null;
 
     function showUpiError(msg) {
         upiErrorBox.textContent = msg;
         upiErrorBox.classList.remove('hidden');
     }
 
+    function stopUpiPolling() {
+        if (upiPollTimer) {
+            clearInterval(upiPollTimer);
+            upiPollTimer = null;
+        }
+    }
+
     function openUpiPaymentModal(orderInfo) {
+        stopUpiPolling();
         pendingUpiCheckout = orderInfo;
         const formattedAmt = `₹${Number(orderInfo.totalAmount).toLocaleString('en-IN')}`;
         const upiHref = orderInfo.upiUri || `upi://pay?pa=${encodeURIComponent(orderInfo.upiId || state.upiId)}&pn=${encodeURIComponent(orderInfo.upiMerchantName || state.upiMerchantName)}&am=${Number(orderInfo.totalAmount).toFixed(2)}&cu=INR`;
@@ -306,7 +315,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} Now (Any UPI App)`;
         const confirmBtn = document.getElementById('confirmUpiBtn');
         confirmBtn.classList.remove('ring-4', 'ring-emerald-300', 'animate-pulse');
-        confirmBtn.textContent = 'Step 2: I Have Paid — Get My Ticket';
+        confirmBtn.textContent = 'Step 2: I Have Paid — Verify Payment';
+        document.getElementById('upiPayStepSection').classList.remove('hidden');
+        document.getElementById('upiWaitingSection').classList.add('hidden');
+        document.getElementById('upiWaitRejectedBox').classList.add('hidden');
         upiErrorBox.classList.add('hidden');
         upiModal.classList.remove('hidden');
         upiModal.classList.add('flex');
@@ -316,11 +328,12 @@ document.addEventListener('DOMContentLoaded', () => {
         el.addEventListener('click', () => {
             const confirmBtn = document.getElementById('confirmUpiBtn');
             confirmBtn.classList.add('ring-4', 'ring-emerald-300', 'animate-pulse');
-            confirmBtn.textContent = '✓ Done Paying? Tap Here to Get Ticket';
+            confirmBtn.textContent = '✓ Done Paying? Tap to Verify Payment';
         });
     });
 
     function closeUpiPaymentModal() {
+        stopUpiPolling();
         upiModal.classList.add('hidden');
         upiModal.classList.remove('flex');
     }
@@ -337,6 +350,27 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {}
     });
 
+    async function checkUpiApprovalStatus() {
+        if (!pendingUpiCheckout) return;
+        try {
+            const res = await fetch(`${API_BASE_URL}/upi-status/${pendingUpiCheckout.bookingOrderId}?userId=${encodeURIComponent(userId)}`);
+            const statusData = await res.json();
+            if (!res.ok) return;
+
+            if (statusData.status === 'confirmed' && statusData.ticketId) {
+                const paidInfo = pendingUpiCheckout;
+                pendingUpiCheckout = null;
+                closeUpiPaymentModal();
+                completeBookingSuccessUI(statusData, paidInfo.userDetails, paidInfo.qty, paidInfo.totalAmount);
+            } else if (statusData.status === 'cancelled' || statusData.status === 'failed') {
+                stopUpiPolling();
+                document.getElementById('upiWaitRejectedBox').classList.remove('hidden');
+            }
+        } catch (e) {}
+    }
+
+    document.getElementById('checkUpiStatusBtn').addEventListener('click', checkUpiApprovalStatus);
+
     document.getElementById('upiConfirmForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!pendingUpiCheckout) return;
@@ -345,7 +379,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const confirmBtn = document.getElementById('confirmUpiBtn');
         const origLabel = confirmBtn.textContent;
         confirmBtn.disabled = true;
-        confirmBtn.textContent = 'GENERATING TICKET...';
+        confirmBtn.textContent = 'SUBMITTING...';
 
         try {
             const res = await fetch(`${API_BASE_URL}/confirm-upi`, {
@@ -357,16 +391,30 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (!res.ok || data.error) {
-                showUpiError(data.error || 'Could not confirm UPI booking.');
+                showUpiError(data.error || 'Could not submit UPI payment.');
                 return;
             }
 
-            const paidInfo = pendingUpiCheckout;
-            pendingUpiCheckout = null;
-            closeUpiPaymentModal();
-            completeBookingSuccessUI(data, paidInfo.userDetails, paidInfo.qty, paidInfo.totalAmount);
+            if (data.status === 'confirmed' && data.ticketId) {
+                const paidInfo = pendingUpiCheckout;
+                pendingUpiCheckout = null;
+                closeUpiPaymentModal();
+                completeBookingSuccessUI(data, paidInfo.userDetails, paidInfo.qty, paidInfo.totalAmount);
+                return;
+            }
+
+            // Show waiting screen until Admin verifies payment and clicks Approve
+            document.getElementById('upiPayStepSection').classList.add('hidden');
+            document.getElementById('upiWaitingSection').classList.remove('hidden');
+            document.getElementById('upiWaitRejectedBox').classList.add('hidden');
+            document.getElementById('upiWaitOrderRef').textContent = String(pendingUpiCheckout.bookingOrderId).slice(-8).toUpperCase();
+            const emailTarget = pendingUpiCheckout.userDetails?.email || 'your email';
+            document.getElementById('upiWaitInfoText').textContent = `Once your ₹${pendingUpiCheckout.totalAmount} payment is verified, your E-Ticket QR will open automatically here and be sent to ${emailTarget}.`;
+
+            stopUpiPolling();
+            upiPollTimer = setInterval(checkUpiApprovalStatus, 4000);
         } catch (err) {
-            showUpiError('Connection error while verifying UTR. Please try again.');
+            showUpiError('Connection error. Please try again.');
         } finally {
             confirmBtn.disabled = false;
             confirmBtn.textContent = origLabel;

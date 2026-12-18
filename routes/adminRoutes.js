@@ -8,6 +8,7 @@ const Seat = require('../models/Seat');
 const Booking = require('../models/Booking');
 const { authAdmin, authScannerOrAdmin } = require('../middleware/auth');
 const jwt = require('jsonwebtoken');
+const { finalizeConfirmedBooking } = require('../services/bookingConfirmationService');
 
 const timingSafeMatch = (provided, expected) => {
     if (typeof provided !== 'string' || typeof expected !== 'string') return false;
@@ -100,6 +101,74 @@ router.get('/bookings', authAdmin, async (req, res) => {
             .limit(100)
             .populate({ path: 'showId', populate: { path: 'movieId' } });
         res.json(bookings);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// GET /api/admin/upi-pending - List UPI payments awaiting Admin verification (Admin only)
+router.get('/upi-pending', authAdmin, async (req, res) => {
+    try {
+        const pending = await Booking.find({ status: 'pending_verification' })
+            .select('_id userDetails.name seats quantity totalAmount createdAt status')
+            .sort({ createdAt: -1 })
+            .limit(100);
+        res.json(pending);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/admin/upi-approve/:id - Approve UPI payment, generate E-Ticket QR, and email customer
+router.post('/upi-approve/:id', authAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid booking ID.' });
+        }
+
+        const existing = await Booking.findById(id);
+        if (!existing) {
+            return res.status(404).json({ error: 'Booking not found.' });
+        }
+        if (existing.status === 'cancelled' || existing.status === 'failed') {
+            return res.status(400).json({ error: 'Booking is already rejected/cancelled.' });
+        }
+
+        const result = await finalizeConfirmedBooking({
+            bookingId: existing._id,
+            razorpayPaymentId: existing.razorpayPaymentId || `UPI-APPROVED:${req.admin.username}`
+        });
+
+        res.json({
+            message: 'Payment approved and E-Ticket issued.',
+            bookingId: result.bookingId,
+            ticketId: result.ticketId
+        });
+    } catch (err) {
+        res.status(err.statusCode || 500).json({ error: err.message });
+    }
+});
+
+// POST /api/admin/upi-reject/:id - Reject unpaid UPI submission
+router.post('/upi-reject/:id', authAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid booking ID.' });
+        }
+
+        const updated = await Booking.findOneAndUpdate(
+            { _id: id, status: { $in: ['pending', 'pending_verification'] } },
+            { status: 'cancelled' },
+            { new: true }
+        );
+
+        if (!updated) {
+            return res.status(404).json({ error: 'Pending booking not found or already confirmed.' });
+        }
+
+        res.json({ message: 'Booking rejected.', bookingId: updated._id });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

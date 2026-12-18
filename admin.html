@@ -581,6 +581,28 @@
             </div>
         </div>
 
+        <!-- Pending UPI Approvals (Admin Only) -->
+        <div class="card admin-only" style="overflow-x: auto; margin-bottom: 2rem; border-color: rgba(243,156,18,0.45);">
+            <h3><i data-lucide="clock"></i> Pending UPI Payments (<span id="upi-pending-count">0</span>)</h3>
+            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem;">
+                Verify incoming ₹ amount in your UPI Merchant app, then tap <strong>Approve</strong> to generate &amp; email the customer's QR ticket.
+            </p>
+            <table class="list-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>Customer</th>
+                        <th>Passes</th>
+                        <th>Amount</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="upi-pending-body">
+                    <tr><td colspan="5" style="color: var(--text-secondary);">No pending UPI approvals.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
         <!-- Recent Bookings (Admin Only) -->
         <div class="card admin-only" style="overflow-x: auto;">
             <h3><i data-lucide="ticket"></i> Recent Bookings</h3>
@@ -870,7 +892,11 @@
                     fetchReports();
                     fetchShows();
                     fetchStaff();
+                    fetchPendingUpi();
                     fetchBookings();
+                    if (!window._upiPendingTimer) {
+                        window._upiPendingTimer = setInterval(fetchPendingUpi, 12000);
+                    }
                 } else {
                     startScanner();
                 }
@@ -1404,6 +1430,77 @@
             }
         });
 
+        async function fetchPendingUpi() {
+            try {
+                const res = await authFetch(`${API_BASE}/upi-pending`);
+                const list = await res.json();
+                const tbody = document.getElementById('upi-pending-body');
+                const countEl = document.getElementById('upi-pending-count');
+                const items = Array.isArray(list) ? list : [];
+                if (countEl) countEl.textContent = items.length;
+                if (items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="color: var(--text-secondary);">No pending UPI approvals.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = items.map(b => {
+                    const timeStr = b.createdAt ? new Date(b.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-';
+                    return `
+                        <tr>
+                            <td>${escapeHtml(timeStr)}</td>
+                            <td>${escapeHtml(b.userDetails?.name || '-')}</td>
+                            <td>${escapeHtml((b.seats || []).join(', '))}</td>
+                            <td style="font-weight:700; color:var(--warning);">₹${b.totalAmount ?? 0}</td>
+                            <td>
+                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                    <button class="btn-danger-sm" style="background:rgba(46,204,113,0.2); border-color:var(--success);"
+                                        onclick="approveUpiPayment('${b._id}', this)">Approve</button>
+                                    <button class="btn-danger-sm"
+                                        onclick="rejectUpiPayment('${b._id}', this)">Reject</button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error('Pending UPI fetch error:', err);
+            }
+        }
+
+        async function approveUpiPayment(id, btnEl) {
+            const orig = btnEl.textContent;
+            btnEl.disabled = true;
+            btnEl.textContent = '...';
+            try {
+                const res = await authFetch(`${API_BASE}/upi-approve/${id}`, { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) {
+                    alert(data.error || 'Could not approve payment.');
+                    btnEl.disabled = false;
+                    btnEl.textContent = orig;
+                    return;
+                }
+                fetchPendingUpi();
+                fetchReports();
+                fetchShows();
+                fetchBookings();
+            } catch (err) {
+                btnEl.disabled = false;
+                btnEl.textContent = orig;
+            }
+        }
+
+        async function rejectUpiPayment(id, btnEl) {
+            if (!confirm('Reject this unpaid submission? The customer will not receive a ticket.')) return;
+            btnEl.disabled = true;
+            try {
+                await authFetch(`${API_BASE}/upi-reject/${id}`, { method: 'POST' });
+                fetchPendingUpi();
+                fetchBookings();
+            } catch (err) {
+                btnEl.disabled = false;
+            }
+        }
+
         async function fetchBookings() {
             try {
                 const res = await authFetch(`${API_BASE}/bookings`);
@@ -1432,6 +1529,7 @@
             fetchReports();
             fetchShows();
             fetchStaff();
+            fetchPendingUpi();
             fetchBookings();
         });
     </script>

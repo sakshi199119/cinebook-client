@@ -14,7 +14,7 @@ const BookingSchema = new mongoose.Schema({
     utrNumber: { type: String, unique: true, sparse: true },
     status: {
         type: String,
-        enum: ['pending', 'confirmed', 'cancelled', 'failed'],
+        enum: ['pending', 'pending_verification', 'confirmed', 'cancelled', 'failed'],
         default: 'pending'
     },
     userDetails: {
