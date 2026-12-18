@@ -290,6 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
         pendingUpiCheckout = orderInfo;
         const formattedAmt = `₹${Number(orderInfo.totalAmount).toLocaleString('en-IN')}`;
         const upiHref = orderInfo.upiUri || `upi://pay?pa=${encodeURIComponent(orderInfo.upiId || state.upiId)}&pn=${encodeURIComponent(orderInfo.upiMerchantName || state.upiMerchantName)}&am=${Number(orderInfo.totalAmount).toFixed(2)}&cu=INR`;
+        const upiQuery = upiHref.includes('?') ? upiHref.slice(upiHref.indexOf('?')) : '';
 
         document.getElementById('upiMerchantHeading').textContent = orderInfo.upiMerchantName || state.upiMerchantName;
         document.getElementById('upiPayAmount').textContent = formattedAmt;
@@ -299,7 +300,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('saveUpiQrBtn').href = orderInfo.upiQrUrl || state.upiQrUrl;
         document.getElementById('upiQrLink').href = upiHref;
         document.getElementById('upiAppPayBtn').href = upiHref;
-        document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} via GPay / PhonePe / Paytm`;
+        document.getElementById('upiGpayBtn').href = `tez://upi/pay${upiQuery}`;
+        document.getElementById('upiPhonepeBtn').href = `phonepe://pay${upiQuery}`;
+        document.getElementById('upiPaytmBtn').href = `paytmmp://pay${upiQuery}`;
+        document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} Now (Open UPI App)`;
         upiErrorBox.classList.add('hidden');
         upiModal.classList.remove('hidden');
         upiModal.classList.add('flex');

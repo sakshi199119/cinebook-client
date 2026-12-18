@@ -382,7 +382,7 @@
             <div
                 class="bg-gradient-to-r from-orange-600 via-[#e50914] to-rose-600 px-5 py-4 flex items-center justify-between">
                 <div>
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-200">Scan &amp; Pay via UPI</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-200">1-Tap UPI Payment</p>
                     <h4 class="text-sm font-black text-white" id="upiMerchantHeading">M/S.TUNEBOSS</h4>
                 </div>
                 <button type="button" id="closeUpiModalBtn" aria-label="Close payment window"
@@ -395,18 +395,29 @@
                     <span id="upiPayAmount" class="text-xl font-black text-[#e50914]">₹350</span>
                 </div>
 
-                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center space-y-3">
-                    <a id="upiQrLink" href="#" class="inline-block group" title="Tap QR to open your UPI payment app">
-                        <img id="upiQrImg" src="image/upi-qr.jpg" alt="Tap or Scan UPI QR Code"
-                            class="w-52 h-52 mx-auto rounded-2xl border-2 border-indigo-200 group-hover:border-[#e50914] shadow-sm bg-white p-1.5 object-contain transition" />
-                        <span class="inline-block mt-2 text-[11px] font-extrabold text-blue-700 underline">
-                            Tap QR Code to Pay Directly in UPI App &rarr;
-                        </span>
-                    </a>
-
+                <!-- Single-Phone 1-Tap UPI App Launchers -->
+                <div class="space-y-2">
                     <a id="upiAppPayBtn" href="#"
-                        class="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-extrabold text-xs tracking-wider uppercase shadow-sm flex items-center justify-center gap-2 transition">
-                        <span id="upiAppPayBtnText">Pay ₹350 via GPay / PhonePe / Paytm</span>
+                        class="w-full h-12 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md flex items-center justify-center gap-2 transition">
+                        <span id="upiAppPayBtnText">Pay ₹350 Now (Open UPI App)</span>
+                    </a>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a id="upiGpayBtn" href="#"
+                            class="h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center transition">GPay</a>
+                        <a id="upiPhonepeBtn" href="#"
+                            class="h-10 rounded-xl bg-[#5f259f] hover:bg-[#4c1d80] text-white text-xs font-bold flex items-center justify-center transition">PhonePe</a>
+                        <a id="upiPaytmBtn" href="#"
+                            class="h-10 rounded-xl bg-[#00baf2] hover:bg-[#009fd0] text-slate-950 text-xs font-extrabold flex items-center justify-center transition">Paytm</a>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center space-y-2.5">
+                    <a id="upiQrLink" href="#" class="inline-block group" title="Tap QR to open your UPI payment app">
+                        <img id="upiQrImg" src="image/upi-qr.jpg" alt="Tap QR to open UPI App"
+                            class="w-44 h-44 mx-auto rounded-2xl border-2 border-indigo-200 group-hover:border-[#e50914] shadow-sm bg-white p-1.5 object-contain transition" />
+                        <span class="inline-block mt-1.5 text-[11px] font-extrabold text-blue-700 underline">
+                            Tap QR or buttons above on this phone &rarr;
+                        </span>
                     </a>
 
                     <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -416,14 +427,13 @@
                             class="text-[11px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
                             Copy UPI ID
                         </button>
-                        <a id="saveUpiQrBtn" href="image/upi-qr.jpg" download="JSKM-UPI-QR.jpg"
+                        <a id="saveUpiQrBtn" href="image/upi-qr.jpg" download="JSKM-UPI-QR.png"
                             class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
                             Save QR
                         </a>
                     </div>
                     <p class="text-[11px] text-slate-600 leading-relaxed">
-                        Amount <strong id="upiInstructionAmount" class="text-slate-900">₹350</strong> will autofill
-                        automatically when you tap or scan the QR.
+                        <strong id="upiInstructionAmount" class="text-slate-900">₹350</strong> autofills in your UPI app. Or scan from a second phone / save QR to Gallery.
                     </p>
                 </div>
 
@@ -563,7 +573,7 @@
         </div>
     </div>
 
-    <script src="script.js"></script>
+    <script src="script.js?v=20261218"></script>
 </body>
 
 </html>
