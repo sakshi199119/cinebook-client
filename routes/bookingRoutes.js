@@ -329,7 +329,21 @@ router.post('/create-upi-order', async (req, res) => {
         const QRCode = require('qrcode');
         const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
         const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
-        const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiMerchantName)}&am=${Number(prep.totalAmount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('JSKM Ticket')}`;
+        const upiTr = process.env.UPI_TR !== undefined
+            ? process.env.UPI_TR
+            : (upiId.toLowerCase() === 'mstuneboss.eazypay@icici' ? 'EZYS9999940280' : '');
+        const upiMc = process.env.UPI_MC !== undefined
+            ? process.env.UPI_MC
+            : (upiId.toLowerCase() === 'mstuneboss.eazypay@icici' ? 'NULL' : '');
+        const params = new URLSearchParams({
+            pa: upiId,
+            pn: upiMerchantName,
+            am: Number(prep.totalAmount).toFixed(2),
+            cu: 'INR'
+        });
+        if (upiTr) params.set('tr', upiTr);
+        if (upiMc) params.set('mc', upiMc);
+        const upiUri = `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
         const upiQrDataUrl = await QRCode.toDataURL(upiUri, {
             width: 280,
             margin: 2,
