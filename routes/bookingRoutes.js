@@ -420,20 +420,31 @@ router.post('/create-upi-order', async (req, res) => {
             userDetails: prep.userDetails
         });
 
+        const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
+        const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
+        const txRef = `JSKM${String(booking._id).slice(-8).toUpperCase()}`;
+        const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(upiMerchantName)}&tr=${txRef}&am=${Number(prep.totalAmount).toFixed(2)}&cu=INR&tn=${encodeURIComponent('JSKM Entry Ticket')}`;
+        const upiQrDataUrl = await QRCode.toDataURL(upiUri, {
+            width: 280,
+            margin: 2,
+            errorCorrectionLevel: 'M'
+        });
+
         res.json({
             bookingOrderId: booking._id,
             totalAmount: prep.totalAmount,
             quantity: prep.itemCount,
-            upiId: process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici',
-            upiMerchantName: process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS',
-            upiQrUrl: process.env.UPI_QR_URL || 'image/upi-qr.jpg'
+            upiId,
+            upiMerchantName,
+            upiUri,
+            upiQrUrl: upiQrDataUrl
         });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
 
-// POST /api/bookings/confirm-upi - Validate unique 12-digit UTR and issue E-Ticket immediately
+// POST /api/bookings/confirm-upi - Issue E-Ticket on 1-tap payment confirmation
 router.post('/confirm-upi', async (req, res) => {
     try {
         const { bookingOrderId, utrNumber } = req.body || {};
@@ -442,24 +453,25 @@ router.post('/confirm-upi', async (req, res) => {
         }
 
         const cleanedUtr = String(utrNumber || '').replace(/\s+/g, '').trim();
-        if (!/^\d{12}$/.test(cleanedUtr)) {
-            return res.status(400).json({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' });
-        }
-
-        const duplicate = await Booking.findOne({
-            utrNumber: cleanedUtr,
-            _id: { $ne: bookingOrderId }
-        });
-        if (duplicate) {
-            return res.status(409).json({
-                error: 'This 12-digit UTR number has already been used for another ticket. Please enter your new payment UTR.'
+        if (cleanedUtr) {
+            if (!/^\d{12}$/.test(cleanedUtr)) {
+                return res.status(400).json({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' });
+            }
+            const duplicate = await Booking.findOne({
+                utrNumber: cleanedUtr,
+                _id: { $ne: bookingOrderId }
             });
+            if (duplicate) {
+                return res.status(409).json({
+                    error: 'This 12-digit UTR number has already been used for another ticket.'
+                });
+            }
         }
 
         const result = await finalizeConfirmedBooking({
             bookingId: bookingOrderId,
-            razorpayPaymentId: `UPI:${cleanedUtr}`,
-            utrNumber: cleanedUtr
+            razorpayPaymentId: cleanedUtr ? `UPI:${cleanedUtr}` : `UPI:${bookingOrderId}`,
+            utrNumber: cleanedUtr || undefined
         });
 
         res.json({

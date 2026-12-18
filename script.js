@@ -214,6 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     qty: upiOrder.quantity,
                     upiId: upiOrder.upiId,
                     upiMerchantName: upiOrder.upiMerchantName,
+                    upiUri: upiOrder.upiUri,
                     upiQrUrl: upiOrder.upiQrUrl,
                     userDetails
                 });
@@ -288,13 +289,17 @@ document.addEventListener('DOMContentLoaded', () => {
     function openUpiPaymentModal(orderInfo) {
         pendingUpiCheckout = orderInfo;
         const formattedAmt = `₹${Number(orderInfo.totalAmount).toLocaleString('en-IN')}`;
+        const upiHref = orderInfo.upiUri || `upi://pay?pa=${encodeURIComponent(orderInfo.upiId || state.upiId)}&pn=${encodeURIComponent(orderInfo.upiMerchantName || state.upiMerchantName)}&am=${Number(orderInfo.totalAmount).toFixed(2)}&cu=INR`;
+
         document.getElementById('upiMerchantHeading').textContent = orderInfo.upiMerchantName || state.upiMerchantName;
         document.getElementById('upiPayAmount').textContent = formattedAmt;
         document.getElementById('upiInstructionAmount').textContent = formattedAmt;
         document.getElementById('upiIdLabel').textContent = orderInfo.upiId || state.upiId;
         document.getElementById('upiQrImg').src = orderInfo.upiQrUrl || state.upiQrUrl;
         document.getElementById('saveUpiQrBtn').href = orderInfo.upiQrUrl || state.upiQrUrl;
-        document.getElementById('upiUtrInput').value = '';
+        document.getElementById('upiQrLink').href = upiHref;
+        document.getElementById('upiAppPayBtn').href = upiHref;
+        document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} via GPay / PhonePe / Paytm`;
         upiErrorBox.classList.add('hidden');
         upiModal.classList.remove('hidden');
         upiModal.classList.add('flex');
@@ -322,24 +327,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!pendingUpiCheckout) return;
 
         upiErrorBox.classList.add('hidden');
-        const utrRaw = document.getElementById('upiUtrInput').value.replace(/\s+/g, '').trim();
-        if (!/^\d{12}$/.test(utrRaw)) {
-            showUpiError('Please enter a valid 12-digit UPI UTR / Reference Number from your payment receipt.');
-            return;
-        }
-
         const confirmBtn = document.getElementById('confirmUpiBtn');
         const origLabel = confirmBtn.textContent;
         confirmBtn.disabled = true;
-        confirmBtn.textContent = 'CONFIRMING TICKET...';
+        confirmBtn.textContent = 'GENERATING TICKET...';
 
         try {
             const res = await fetch(`${API_BASE_URL}/confirm-upi`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    bookingOrderId: pendingUpiCheckout.bookingOrderId,
-                    utrNumber: utrRaw
+                    bookingOrderId: pendingUpiCheckout.bookingOrderId
                 })
             });
             const data = await res.json();
