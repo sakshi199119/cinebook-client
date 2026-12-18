@@ -373,6 +373,74 @@
         </nav>
     </footer>
 
+    <!-- UPI Business QR Payment Modal -->
+    <div id="upiPaymentModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+        role="dialog" aria-modal="true">
+        <div
+            class="relative w-full max-w-md bg-white border border-indigo-100 rounded-3xl overflow-hidden shadow-2xl my-auto animate-[fadeIn_0.2s_ease-out]">
+            <div
+                class="bg-gradient-to-r from-orange-600 via-[#e50914] to-rose-600 px-5 py-4 flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-amber-200">Scan &amp; Pay via UPI</p>
+                    <h4 class="text-sm font-black text-white" id="upiMerchantHeading">M/S.TUNEBOSS</h4>
+                </div>
+                <button type="button" id="closeUpiModalBtn" aria-label="Close payment window"
+                    class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/30 text-white font-bold flex items-center justify-center transition">&#10005;</button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700">Pay Exact Amount:</span>
+                    <span id="upiPayAmount" class="text-xl font-black text-[#e50914]">₹350</span>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-center space-y-2.5">
+                    <img id="upiQrImg" src="image/upi-qr.jpg" alt="UPI Business QR Code"
+                        class="w-56 h-auto mx-auto rounded-xl border border-slate-200 shadow-xs bg-white" />
+                    <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <span id="upiIdLabel"
+                            class="text-xs font-mono font-bold text-slate-800 bg-white border border-slate-300 px-2.5 py-1 rounded-lg select-all">MSTUNEBOSS.eazypay@icici</span>
+                        <button type="button" id="copyUpiIdBtn"
+                            class="text-[11px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                            Copy UPI ID
+                        </button>
+                        <a id="saveUpiQrBtn" href="image/upi-qr.jpg" download="JSKM-UPI-QR.jpg"
+                            class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">
+                            Save QR
+                        </a>
+                    </div>
+                    <p class="text-[11px] text-slate-600 leading-relaxed">
+                        Scan with GPay / PhonePe / Paytm / BHIM (or save QR &amp; scan from Gallery) and pay <strong
+                            id="upiInstructionAmount" class="text-slate-900">₹350</strong>.
+                    </p>
+                </div>
+
+                <form id="upiConfirmForm" novalidate class="space-y-3">
+                    <div>
+                        <label for="upiUtrInput" class="block text-xs font-extrabold text-slate-800 mb-1">
+                            Enter 12-Digit UPI UTR / Reference Number
+                        </label>
+                        <input type="text" id="upiUtrInput" inputmode="numeric" maxlength="12" autocomplete="off"
+                            placeholder="e.g. 635214897123" required
+                            class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 placeholder-slate-400 text-base sm:text-sm font-mono font-bold tracking-wider focus:outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition" />
+                        <p class="text-[11px] text-slate-500 mt-1">Find the 12-digit UPI Ref No. / UTR in your payment
+                            app receipt.</p>
+                    </div>
+
+                    <div id="upiErrorBox"
+                        class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-xs text-rose-700 font-semibold">
+                    </div>
+
+                    <button type="submit" id="confirmUpiBtn"
+                        class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-60 text-white font-extrabold text-xs sm:text-sm tracking-wider uppercase shadow-md transition cursor-pointer">
+                        Verify UTR &amp; Get Ticket
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Digital E-Ticket Confirmation Modal -->
     <div id="ticketModal"
         class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm overflow-y-auto"

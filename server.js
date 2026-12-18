@@ -83,6 +83,8 @@ app.use('/api', async (req, res, next) => {
 app.use('/api/admin/login', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 }));
 app.use('/api/bookings/lock-seats', createRateLimiter({ windowMs: 60 * 1000, max: 30 }));
 app.use('/api/bookings/create-order', createRateLimiter({ windowMs: 60 * 1000, max: 20 }));
+app.use('/api/bookings/create-upi-order', createRateLimiter({ windowMs: 60 * 1000, max: 20 }));
+app.use('/api/bookings/confirm-upi', createRateLimiter({ windowMs: 60 * 1000, max: 20 }));
 
 // Routes
 app.use('/api/bookings', bookingRoutes);

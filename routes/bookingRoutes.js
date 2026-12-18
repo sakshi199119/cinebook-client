@@ -59,8 +59,9 @@ const sortSeatNumbers = (seats) => {
     });
 };
 
-const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) => {
-    const existing = await Booking.findOne({ razorpayOrderId }).populate({
+const finalizeConfirmedBooking = async ({ bookingId, razorpayOrderId, razorpayPaymentId, utrNumber }) => {
+    const query = bookingId ? { _id: bookingId } : { razorpayOrderId };
+    const existing = await Booking.findOne(query).populate({
         path: 'showId',
         populate: { path: 'movieId' }
     });
@@ -90,15 +91,20 @@ const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) 
         errorCorrectionLevel: 'M'
     });
 
+    const updateFields = {
+        status: 'confirmed',
+        razorpayPaymentId,
+        ticketId,
+        qrCodeDataURL
+    };
+    if (utrNumber) {
+        updateFields.utrNumber = utrNumber;
+    }
+
     // Atomic transition from pending -> confirmed to prevent duplicate emails/bookings
     const confirmed = await Booking.findOneAndUpdate(
         { _id: existing._id, status: { $ne: 'confirmed' } },
-        {
-            status: 'confirmed',
-            razorpayPaymentId,
-            ticketId,
-            qrCodeDataURL
-        },
+        updateFields,
         { new: true }
     );
 
@@ -151,6 +157,10 @@ const finalizeConfirmedBooking = async ({ razorpayOrderId, razorpayPaymentId }) 
 // GET /api/bookings/config - Public frontend configuration
 router.get('/config', (req, res) => {
     res.json({
+        paymentMode: (process.env.PAYMENT_MODE || 'upi').toLowerCase(),
+        upiId: process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici',
+        upiMerchantName: process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS',
+        upiQrUrl: process.env.UPI_QR_URL || 'image/upi-qr.jpg',
         razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
         gstRate: getGstRate()
     });
@@ -305,6 +315,167 @@ router.post('/lock-seats', async (req, res) => {
     }
 });
 
+const prepareValidatedOrder = async (body) => {
+    const { showId, seatNumbers, quantity, userId, userDetails } = body || {};
+    if (!mongoose.Types.ObjectId.isValid(showId)) {
+        return { errorStatus: 400, error: 'Invalid showId.' };
+    }
+    if (!userId || typeof userId !== 'string') {
+        return { errorStatus: 400, error: 'Invalid userId.' };
+    }
+
+    const name = userDetails?.name?.trim();
+    const phone = userDetails?.phone?.trim();
+    const email = userDetails?.email?.trim();
+    if (!name || !phone || !email) {
+        return { errorStatus: 400, error: 'Full Name, Phone Number, and Email Address are required.' };
+    }
+
+    const show = await Show.findById(showId);
+    if (!show) {
+        return { errorStatus: 404, error: 'Show not found.' };
+    }
+
+    let itemCount = 0;
+    let bookingLabels = [];
+
+    if (Array.isArray(seatNumbers) && seatNumbers.length > 0) {
+        const uniqueSeats = [...new Set(seatNumbers.map(s => String(s).trim()))].filter(Boolean);
+        if (uniqueSeats.length === 0 || uniqueSeats.length > MAX_SEATS_PER_BOOKING) {
+            return { errorStatus: 400, error: `Invalid seat count (max ${MAX_SEATS_PER_BOOKING}).` };
+        }
+
+        const now = new Date();
+        const seats = await Seat.find({ showId, seatNumber: { $in: uniqueSeats } });
+        if (seats.length !== uniqueSeats.length) {
+            return { errorStatus: 400, error: 'One or more selected seats do not exist.' };
+        }
+
+        const allLockedByUser = seats.every(
+            s => s.status === 'locked' && s.lockedBy === userId && s.lockedUntil && s.lockedUntil > now
+        );
+        if (!allLockedByUser) {
+            return { errorStatus: 409, error: 'Your seat lock expired or seats were taken. Please re-select your seats.' };
+        }
+
+        const checkoutLockExpiry = new Date(now.getTime() + 10 * 60 * 1000);
+        await Seat.updateMany(
+            { showId, seatNumber: { $in: uniqueSeats }, lockedBy: userId, status: 'locked' },
+            { lockedUntil: checkoutLockExpiry }
+        );
+
+        itemCount = uniqueSeats.length;
+        bookingLabels = uniqueSeats;
+    } else {
+        const parsedQty = Number(quantity);
+        if (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > MAX_PASSES_PER_BOOKING) {
+            return { errorStatus: 400, error: `Select between 1 and ${MAX_PASSES_PER_BOOKING} passes.` };
+        }
+
+        if (show.capacity && (show.bookedCount || 0) + parsedQty > show.capacity) {
+            return { errorStatus: 409, error: 'Sorry, enough passes are no longer available for this show.' };
+        }
+
+        itemCount = parsedQty;
+        bookingLabels = [`${show.passLabel || 'Entry Ticket'} × ${parsedQty}`];
+    }
+
+    const baseAmount = itemCount * show.ticketPrice;
+    const gst = show.allInclusive ? 0 : Math.round(baseAmount * getGstRate());
+    const totalAmount = baseAmount + gst;
+    if (totalAmount < 1) {
+        return { errorStatus: 400, error: 'Order total must be at least ₹1.' };
+    }
+
+    return {
+        showId,
+        userId,
+        userDetails: { name, phone, email },
+        bookingLabels,
+        itemCount,
+        baseAmount,
+        gst,
+        totalAmount
+    };
+};
+
+// POST /api/bookings/create-upi-order - Create pending UPI booking order (server-side pricing)
+router.post('/create-upi-order', async (req, res) => {
+    try {
+        const prep = await prepareValidatedOrder(req.body);
+        if (prep.error) {
+            return res.status(prep.errorStatus).json({ error: prep.error });
+        }
+
+        const booking = await Booking.create({
+            showId: prep.showId,
+            userId: prep.userId,
+            seats: prep.bookingLabels,
+            quantity: prep.itemCount,
+            amount: prep.baseAmount,
+            gst: prep.gst,
+            totalAmount: prep.totalAmount,
+            paymentMethod: 'upi',
+            status: 'pending',
+            userDetails: prep.userDetails
+        });
+
+        res.json({
+            bookingOrderId: booking._id,
+            totalAmount: prep.totalAmount,
+            quantity: prep.itemCount,
+            upiId: process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici',
+            upiMerchantName: process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS',
+            upiQrUrl: process.env.UPI_QR_URL || 'image/upi-qr.jpg'
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// POST /api/bookings/confirm-upi - Validate unique 12-digit UTR and issue E-Ticket immediately
+router.post('/confirm-upi', async (req, res) => {
+    try {
+        const { bookingOrderId, utrNumber } = req.body || {};
+        if (!mongoose.Types.ObjectId.isValid(bookingOrderId)) {
+            return res.status(400).json({ error: 'Invalid booking order ID.' });
+        }
+
+        const cleanedUtr = String(utrNumber || '').replace(/\s+/g, '').trim();
+        if (!/^\d{12}$/.test(cleanedUtr)) {
+            return res.status(400).json({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' });
+        }
+
+        const duplicate = await Booking.findOne({
+            utrNumber: cleanedUtr,
+            _id: { $ne: bookingOrderId }
+        });
+        if (duplicate) {
+            return res.status(409).json({
+                error: 'This 12-digit UTR number has already been used for another ticket. Please enter your new payment UTR.'
+            });
+        }
+
+        const result = await finalizeConfirmedBooking({
+            bookingId: bookingOrderId,
+            razorpayPaymentId: `UPI:${cleanedUtr}`,
+            utrNumber: cleanedUtr
+        });
+
+        res.json({
+            message: 'Booking confirmed',
+            bookingId: result.bookingId,
+            ticketId: result.ticketId,
+            qrCode: result.qrCode
+        });
+    } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({ error: 'This UTR number is already used for another booking.' });
+        }
+        res.status(err.statusCode || 500).json({ error: err.message });
+    }
+});
+
 // POST /api/bookings/create-order - Create Razorpay Order (supports pass quantity or seat numbers)
 router.post('/create-order', async (req, res) => {
     try {
@@ -313,111 +484,45 @@ router.post('/create-order', async (req, res) => {
             return res.status(500).json({ error: 'Payment gateway is not configured on the server.' });
         }
 
-        const { showId, seatNumbers, quantity, userId, userDetails, receipt } = req.body;
-        if (!mongoose.Types.ObjectId.isValid(showId)) {
-            return res.status(400).json({ error: 'Invalid showId.' });
-        }
-        if (!userId || typeof userId !== 'string') {
-            return res.status(400).json({ error: 'Invalid userId.' });
+        const prep = await prepareValidatedOrder(req.body);
+        if (prep.error) {
+            return res.status(prep.errorStatus).json({ error: prep.error });
         }
 
-        const name = userDetails?.name?.trim();
-        const phone = userDetails?.phone?.trim();
-        const email = userDetails?.email?.trim();
-        if (!name || !phone || !email) {
-            return res.status(400).json({ error: 'Full Name, Phone Number, and Email Address are required.' });
-        }
-
-        const show = await Show.findById(showId);
-        if (!show) {
-            return res.status(404).json({ error: 'Show not found.' });
-        }
-
-        let itemCount = 0;
-        let bookingLabels = [];
-
-        if (Array.isArray(seatNumbers) && seatNumbers.length > 0) {
-            const uniqueSeats = [...new Set(seatNumbers.map(s => String(s).trim()))].filter(Boolean);
-            if (uniqueSeats.length === 0 || uniqueSeats.length > MAX_SEATS_PER_BOOKING) {
-                return res.status(400).json({ error: `Invalid seat count (max ${MAX_SEATS_PER_BOOKING}).` });
-            }
-
-            const now = new Date();
-            const seats = await Seat.find({ showId, seatNumber: { $in: uniqueSeats } });
-            if (seats.length !== uniqueSeats.length) {
-                return res.status(400).json({ error: 'One or more selected seats do not exist.' });
-            }
-
-            const allLockedByUser = seats.every(
-                s => s.status === 'locked' && s.lockedBy === userId && s.lockedUntil && s.lockedUntil > now
-            );
-            if (!allLockedByUser) {
-                return res.status(409).json({ error: 'Your seat lock expired or seats were taken. Please re-select your seats.' });
-            }
-
-            const checkoutLockExpiry = new Date(now.getTime() + 10 * 60 * 1000);
-            await Seat.updateMany(
-                { showId, seatNumber: { $in: uniqueSeats }, lockedBy: userId, status: 'locked' },
-                { lockedUntil: checkoutLockExpiry }
-            );
-
-            itemCount = uniqueSeats.length;
-            bookingLabels = uniqueSeats;
-        } else {
-            const parsedQty = Number(quantity);
-            if (!Number.isInteger(parsedQty) || parsedQty < 1 || parsedQty > MAX_PASSES_PER_BOOKING) {
-                return res.status(400).json({ error: `Select between 1 and ${MAX_PASSES_PER_BOOKING} passes.` });
-            }
-
-            if (show.capacity && (show.bookedCount || 0) + parsedQty > show.capacity) {
-                return res.status(409).json({ error: 'Sorry, enough passes are no longer available for this show.' });
-            }
-
-            itemCount = parsedQty;
-            bookingLabels = [`${show.passLabel || 'Entry Ticket'} × ${parsedQty}`];
-        }
-
-        const baseAmount = itemCount * show.ticketPrice;
-        const gst = show.allInclusive ? 0 : Math.round(baseAmount * getGstRate());
-        const totalAmount = baseAmount + gst;
-        const amountInPaise = Math.round(totalAmount * 100);
-
-        if (amountInPaise < 100) {
-            return res.status(400).json({ error: 'Order total must be at least ₹1.' });
-        }
-
+        const amountInPaise = Math.round(prep.totalAmount * 100);
         const order = await razorpay.orders.create({
             amount: amountInPaise,
             currency: 'INR',
-            receipt: receipt || `cb_${Date.now()}`,
+            receipt: req.body?.receipt || `cb_${Date.now()}`,
             notes: {
-                showId: String(showId),
-                userId,
-                passes: bookingLabels.join(',')
+                showId: String(prep.showId),
+                userId: prep.userId,
+                passes: prep.bookingLabels.join(',')
             }
         });
 
         await Booking.create({
-            showId,
-            userId,
-            seats: bookingLabels,
-            quantity: itemCount,
-            amount: baseAmount,
-            gst,
-            totalAmount,
+            showId: prep.showId,
+            userId: prep.userId,
+            seats: prep.bookingLabels,
+            quantity: prep.itemCount,
+            amount: prep.baseAmount,
+            gst: prep.gst,
+            totalAmount: prep.totalAmount,
+            paymentMethod: 'razorpay',
             razorpayOrderId: order.id,
             status: 'pending',
-            userDetails: { name, phone, email }
+            userDetails: prep.userDetails
         });
 
         res.json({
             id: order.id,
             amount: order.amount,
             currency: order.currency,
-            baseAmount,
-            gst,
-            totalAmount,
-            quantity: itemCount
+            baseAmount: prep.baseAmount,
+            gst: prep.gst,
+            totalAmount: prep.totalAmount,
+            quantity: prep.itemCount
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

@@ -10,6 +10,8 @@ const BookingSchema = new mongoose.Schema({
     totalAmount: { type: Number, required: true },
     razorpayOrderId: String,
     razorpayPaymentId: String,
+    paymentMethod: { type: String, enum: ['razorpay', 'upi'], default: 'razorpay' },
+    utrNumber: { type: String, unique: true, sparse: true },
     status: {
         type: String,
         enum: ['pending', 'confirmed', 'cancelled', 'failed'],

@@ -21,6 +21,10 @@ const state = {
     movieTitle: 'भव्य क्रिसमस महोत्सव 2026 पुणे',
     showTime: 'सुबह 10:00 से शाम 5:00 बजे तक',
     venue: 'मोतीलाल गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार',
+    paymentMode: 'upi',
+    upiId: 'MSTUNEBOSS.eazypay@icici',
+    upiMerchantName: 'M/S.TUNEBOSS',
+    upiQrUrl: 'image/upi-qr.jpg',
     razorpayKeyId: ''
 };
 
@@ -45,6 +49,10 @@ document.addEventListener('DOMContentLoaded', () => {
             ]);
 
             const configData = await configRes.json();
+            state.paymentMode = configData.paymentMode || 'upi';
+            state.upiId = configData.upiId || state.upiId;
+            state.upiMerchantName = configData.upiMerchantName || state.upiMerchantName;
+            state.upiQrUrl = configData.upiQrUrl || state.upiQrUrl;
             state.razorpayKeyId = configData.razorpayKeyId || '';
             if (typeof configData.gstRate === 'number') {
                 state.gstRate = configData.gstRate;
@@ -172,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             showError('Show is still loading or unavailable. Please refresh the page.');
             return;
         }
-        if (!state.razorpayKeyId) {
+        if (state.paymentMode === 'razorpay' && !state.razorpayKeyId) {
             showError('Payment gateway is not configured yet. Please contact the organizer.');
             return;
         }
@@ -183,6 +191,36 @@ document.addEventListener('DOMContentLoaded', () => {
         setLoading(true);
 
         try {
+            if (state.paymentMode !== 'razorpay') {
+                const upiRes = await fetch(`${API_BASE_URL}/create-upi-order`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        showId: state.showId,
+                        quantity: qty,
+                        userId,
+                        userDetails
+                    })
+                });
+                const upiOrder = await upiRes.json();
+                if (!upiRes.ok || upiOrder.error) {
+                    showError(upiOrder.error || 'Could not start UPI payment.');
+                    setLoading(false);
+                    return;
+                }
+                openUpiPaymentModal({
+                    bookingOrderId: upiOrder.bookingOrderId,
+                    totalAmount: upiOrder.totalAmount,
+                    qty: upiOrder.quantity,
+                    upiId: upiOrder.upiId,
+                    upiMerchantName: upiOrder.upiMerchantName,
+                    upiQrUrl: upiOrder.upiQrUrl,
+                    userDetails
+                });
+                setLoading(false);
+                return;
+            }
+
             const orderRes = await fetch(`${API_BASE_URL}/create-order`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -238,6 +276,109 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    const upiModal = document.getElementById('upiPaymentModal');
+    const upiErrorBox = document.getElementById('upiErrorBox');
+    let pendingUpiCheckout = null;
+
+    function showUpiError(msg) {
+        upiErrorBox.textContent = msg;
+        upiErrorBox.classList.remove('hidden');
+    }
+
+    function openUpiPaymentModal(orderInfo) {
+        pendingUpiCheckout = orderInfo;
+        const formattedAmt = `₹${Number(orderInfo.totalAmount).toLocaleString('en-IN')}`;
+        document.getElementById('upiMerchantHeading').textContent = orderInfo.upiMerchantName || state.upiMerchantName;
+        document.getElementById('upiPayAmount').textContent = formattedAmt;
+        document.getElementById('upiInstructionAmount').textContent = formattedAmt;
+        document.getElementById('upiIdLabel').textContent = orderInfo.upiId || state.upiId;
+        document.getElementById('upiQrImg').src = orderInfo.upiQrUrl || state.upiQrUrl;
+        document.getElementById('saveUpiQrBtn').href = orderInfo.upiQrUrl || state.upiQrUrl;
+        document.getElementById('upiUtrInput').value = '';
+        upiErrorBox.classList.add('hidden');
+        upiModal.classList.remove('hidden');
+        upiModal.classList.add('flex');
+    }
+
+    function closeUpiPaymentModal() {
+        upiModal.classList.add('hidden');
+        upiModal.classList.remove('flex');
+    }
+
+    document.getElementById('closeUpiModalBtn').addEventListener('click', closeUpiPaymentModal);
+
+    document.getElementById('copyUpiIdBtn').addEventListener('click', async () => {
+        const upiIdText = document.getElementById('upiIdLabel').textContent;
+        try {
+            await navigator.clipboard.writeText(upiIdText);
+            const btn = document.getElementById('copyUpiIdBtn');
+            btn.textContent = 'Copied ✓';
+            setTimeout(() => { btn.textContent = 'Copy UPI ID'; }, 1800);
+        } catch (e) {}
+    });
+
+    document.getElementById('upiConfirmForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!pendingUpiCheckout) return;
+
+        upiErrorBox.classList.add('hidden');
+        const utrRaw = document.getElementById('upiUtrInput').value.replace(/\s+/g, '').trim();
+        if (!/^\d{12}$/.test(utrRaw)) {
+            showUpiError('Please enter a valid 12-digit UPI UTR / Reference Number from your payment receipt.');
+            return;
+        }
+
+        const confirmBtn = document.getElementById('confirmUpiBtn');
+        const origLabel = confirmBtn.textContent;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'CONFIRMING TICKET...';
+
+        try {
+            const res = await fetch(`${API_BASE_URL}/confirm-upi`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    bookingOrderId: pendingUpiCheckout.bookingOrderId,
+                    utrNumber: utrRaw
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || data.error) {
+                showUpiError(data.error || 'Could not confirm UPI booking.');
+                return;
+            }
+
+            const paidInfo = pendingUpiCheckout;
+            pendingUpiCheckout = null;
+            closeUpiPaymentModal();
+            completeBookingSuccessUI(data, paidInfo.userDetails, paidInfo.qty, paidInfo.totalAmount);
+        } catch (err) {
+            showUpiError('Connection error while verifying UTR. Please try again.');
+        } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = origLabel;
+        }
+    });
+
+    function completeBookingSuccessUI(data, userDetails, qty, totalAmount) {
+        openTicketModal({
+            ticketId: data.ticketId,
+            qrCode: data.qrCode,
+            name: userDetails.name,
+            qty,
+            totalAmount
+        });
+
+        bookingForm.reset();
+        state.qty = 1;
+        document.getElementById('qty-general').textContent = '1';
+        decrementBtn.disabled = true;
+        incrementBtn.disabled = false;
+        recalculateTotals();
+        userDetailsSection.classList.add('hidden');
+        selectPassesSection.classList.remove('hidden');
+    }
+
     async function confirmBookingOnBackend(paymentResponse, userDetails, qty, totalAmount) {
         try {
             const res = await fetch(`${API_BASE_URL}/confirm-booking`, {
@@ -257,22 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            openTicketModal({
-                ticketId: data.ticketId,
-                qrCode: data.qrCode,
-                name: userDetails.name,
-                qty,
-                totalAmount
-            });
-
-            bookingForm.reset();
-            state.qty = 1;
-            document.getElementById('qty-general').textContent = '1';
-            decrementBtn.disabled = true;
-            incrementBtn.disabled = false;
-            recalculateTotals();
-            userDetailsSection.classList.add('hidden');
-            selectPassesSection.classList.remove('hidden');
+            completeBookingSuccessUI(data, userDetails, qty, totalAmount);
         } catch (err) {
             console.error('Confirm booking error:', err);
             showError('Error confirming booking. Please contact support if amount was debited.');
