@@ -23,7 +23,8 @@ const finalizeConfirmedBooking = async ({ bookingId, razorpayOrderId, razorpayPa
             alreadyConfirmed: true,
             bookingId: existing._id,
             ticketId: existing.ticketId,
-            qrCode: existing.qrCodeDataURL
+            qrCode: existing.qrCodeDataURL,
+            emailSent: Boolean(existing.ticketEmailSent)
         };
     }
 
@@ -60,7 +61,8 @@ const finalizeConfirmedBooking = async ({ bookingId, razorpayOrderId, razorpayPa
             alreadyConfirmed: true,
             bookingId: refreshed._id,
             ticketId: refreshed.ticketId,
-            qrCode: refreshed.qrCodeDataURL
+            qrCode: refreshed.qrCodeDataURL,
+            emailSent: Boolean(refreshed.ticketEmailSent)
         };
     }
 
@@ -96,7 +98,8 @@ const finalizeConfirmedBooking = async ({ bookingId, razorpayOrderId, razorpayPa
         alreadyConfirmed: false,
         bookingId: confirmed._id,
         ticketId,
-        qrCode: qrCodeDataURL
+        qrCode: qrCodeDataURL,
+        emailSent: Boolean(emailSent)
     };
 };
 

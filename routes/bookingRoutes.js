@@ -429,13 +429,22 @@ router.get('/upi-status/:bookingOrderId', async (req, res) => {
                 status: 'confirmed',
                 bookingId: booking._id,
                 ticketId: booking.ticketId,
-                qrCode: booking.qrCodeDataURL
+                qrCode: booking.qrCodeDataURL,
+                quantity: booking.quantity || 1,
+                totalAmount: booking.totalAmount,
+                ticketEmailSent: Boolean(booking.ticketEmailSent),
+                userDetails: {
+                    name: booking.userDetails?.name || '',
+                    email: booking.userDetails?.email || ''
+                }
             });
         }
 
         res.json({
             status: booking.status,
-            bookingId: booking._id
+            bookingId: booking._id,
+            quantity: booking.quantity || 1,
+            totalAmount: booking.totalAmount
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

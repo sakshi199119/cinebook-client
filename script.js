@@ -75,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Failed to load show configuration:', err);
         }
         recalculateTotals();
+        await restorePendingUpiOrder();
     }
 
     function syncShowUI() {
@@ -279,8 +280,66 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const upiModal = document.getElementById('upiPaymentModal');
     const upiErrorBox = document.getElementById('upiErrorBox');
+    const resumeUpiBanner = document.getElementById('resumeUpiBanner');
+    const PENDING_UPI_STORAGE_KEY = 'cinebook_pending_upi_order';
+    const PENDING_UPI_MAX_AGE_MS = 24 * 60 * 60 * 1000;
     let pendingUpiCheckout = null;
     let upiPollTimer = null;
+
+    function savePendingUpiCheckout(orderInfo) {
+        if (!orderInfo || !orderInfo.bookingOrderId) return;
+        try {
+            const payload = { ...orderInfo, savedAt: orderInfo.savedAt || Date.now() };
+            localStorage.setItem(PENDING_UPI_STORAGE_KEY, JSON.stringify(payload));
+        } catch (e) {}
+    }
+
+    function loadPendingUpiCheckout() {
+        try {
+            const raw = localStorage.getItem(PENDING_UPI_STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.bookingOrderId) return null;
+            if (parsed.savedAt && Date.now() - parsed.savedAt > PENDING_UPI_MAX_AGE_MS) {
+                localStorage.removeItem(PENDING_UPI_STORAGE_KEY);
+                return null;
+            }
+            return parsed;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function clearPendingUpiCheckout() {
+        pendingUpiCheckout = null;
+        try {
+            localStorage.removeItem(PENDING_UPI_STORAGE_KEY);
+        } catch (e) {}
+        if (resumeUpiBanner) resumeUpiBanner.classList.add('hidden');
+    }
+
+    function syncResumeUpiBanner() {
+        if (!resumeUpiBanner) return;
+        const modalOpen = !upiModal.classList.contains('hidden');
+        if (pendingUpiCheckout && !modalOpen) {
+            const amt = `₹${Number(pendingUpiCheckout.totalAmount || 0).toLocaleString('en-IN')}`;
+            const titleEl = document.getElementById('resumeUpiTitle');
+            const subEl = document.getElementById('resumeUpiSubtext');
+            if (titleEl) {
+                titleEl.textContent = pendingUpiCheckout.submitted
+                    ? `Verifying ${amt} UPI Payment...`
+                    : `Unfinished ${amt} UPI Payment`;
+            }
+            if (subEl) {
+                subEl.textContent = pendingUpiCheckout.submitted
+                    ? 'Tap Open to check approval & view your E-Ticket.'
+                    : 'Already paid in your UPI app? Tap Open and confirm Step 2.';
+            }
+            resumeUpiBanner.classList.remove('hidden');
+        } else {
+            resumeUpiBanner.classList.add('hidden');
+        }
+    }
 
     function showUpiError(msg) {
         upiErrorBox.textContent = msg;
@@ -294,9 +353,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function openUpiPaymentModal(orderInfo) {
+    function showUpiWaitingState(orderInfo) {
+        document.getElementById('upiPayStepSection').classList.add('hidden');
+        document.getElementById('upiWaitingSection').classList.remove('hidden');
+        document.getElementById('upiWaitRejectedBox').classList.add('hidden');
+        document.getElementById('upiWaitOrderRef').textContent = String(orderInfo.bookingOrderId).slice(-8).toUpperCase();
+        const emailTarget = orderInfo.userDetails?.email || 'your email';
+        document.getElementById('upiWaitInfoText').textContent = `Once your ₹${orderInfo.totalAmount} payment is verified by the organizer, your E-Ticket QR will open automatically here and be sent to ${emailTarget}.`;
+
         stopUpiPolling();
-        pendingUpiCheckout = orderInfo;
+        upiPollTimer = setInterval(checkUpiApprovalStatus, 4000);
+    }
+
+    function openUpiPaymentModal(orderInfo, options = {}) {
+        stopUpiPolling();
+        pendingUpiCheckout = { ...orderInfo, savedAt: orderInfo.savedAt || Date.now() };
+        savePendingUpiCheckout(pendingUpiCheckout);
+
         const formattedAmt = `₹${Number(orderInfo.totalAmount).toLocaleString('en-IN')}`;
         const fallbackUpiId = orderInfo.upiId || state.upiId;
         const upiHref = orderInfo.upiUri || (fallbackUpiId.toLowerCase() === 'sbibhim.instant48158585932759798@sbipay'
@@ -316,19 +389,36 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('upiPhonepeBtn').href = `phonepe://pay${upiQuery}`;
         document.getElementById('upiPaytmBtn').href = `paytmmp://pay${upiQuery}`;
         document.getElementById('upiAppPayBtnText').textContent = `Pay ${formattedAmt} Now (Any UPI App)`;
+
         const confirmBtn = document.getElementById('confirmUpiBtn');
-        confirmBtn.classList.remove('ring-4', 'ring-emerald-300', 'animate-pulse');
-        confirmBtn.textContent = 'Step 2: I Have Paid — Verify Payment';
-        document.getElementById('upiPayStepSection').classList.remove('hidden');
-        document.getElementById('upiWaitingSection').classList.add('hidden');
-        document.getElementById('upiWaitRejectedBox').classList.add('hidden');
+        if (options.highlightConfirm || orderInfo.launchedApp) {
+            confirmBtn.classList.add('ring-4', 'ring-emerald-300', 'animate-pulse');
+            confirmBtn.textContent = '✓ Done Paying? Tap to Verify Payment';
+        } else {
+            confirmBtn.classList.remove('ring-4', 'ring-emerald-300', 'animate-pulse');
+            confirmBtn.textContent = 'Step 2: I Have Paid — Verify Payment';
+        }
+
         upiErrorBox.classList.add('hidden');
         upiModal.classList.remove('hidden');
         upiModal.classList.add('flex');
+
+        if (options.showWaiting || orderInfo.submitted) {
+            showUpiWaitingState(pendingUpiCheckout);
+        } else {
+            document.getElementById('upiPayStepSection').classList.remove('hidden');
+            document.getElementById('upiWaitingSection').classList.add('hidden');
+            document.getElementById('upiWaitRejectedBox').classList.add('hidden');
+        }
+        syncResumeUpiBanner();
     }
 
     document.querySelectorAll('.upi-launch-link').forEach((el) => {
         el.addEventListener('click', () => {
+            if (pendingUpiCheckout) {
+                pendingUpiCheckout.launchedApp = true;
+                savePendingUpiCheckout(pendingUpiCheckout);
+            }
             const confirmBtn = document.getElementById('confirmUpiBtn');
             confirmBtn.classList.add('ring-4', 'ring-emerald-300', 'animate-pulse');
             confirmBtn.textContent = '✓ Done Paying? Tap to Verify Payment';
@@ -339,9 +429,27 @@ document.addEventListener('DOMContentLoaded', () => {
         stopUpiPolling();
         upiModal.classList.add('hidden');
         upiModal.classList.remove('flex');
+        syncResumeUpiBanner();
     }
 
     document.getElementById('closeUpiModalBtn').addEventListener('click', closeUpiPaymentModal);
+
+    if (document.getElementById('resumeUpiBtn')) {
+        document.getElementById('resumeUpiBtn').addEventListener('click', () => {
+            if (!pendingUpiCheckout) return;
+            openUpiPaymentModal(pendingUpiCheckout, {
+                showWaiting: Boolean(pendingUpiCheckout.submitted),
+                highlightConfirm: Boolean(pendingUpiCheckout.launchedApp)
+            });
+            checkUpiApprovalStatus();
+        });
+    }
+
+    if (document.getElementById('dismissResumeUpiBtn')) {
+        document.getElementById('dismissResumeUpiBtn').addEventListener('click', () => {
+            clearPendingUpiCheckout();
+        });
+    }
 
     document.getElementById('copyUpiIdBtn').addEventListener('click', async () => {
         const upiIdText = document.getElementById('upiIdLabel').textContent;
@@ -357,25 +465,83 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!pendingUpiCheckout) return;
         try {
             const res = await fetch(`${API_BASE_URL}/upi-status/${pendingUpiCheckout.bookingOrderId}?userId=${encodeURIComponent(userId)}`);
+            if (res.status === 404) {
+                clearPendingUpiCheckout();
+                return;
+            }
             const statusData = await res.json();
             if (!res.ok) return;
 
             if (statusData.status === 'confirmed' && statusData.ticketId) {
                 const paidInfo = pendingUpiCheckout;
-                pendingUpiCheckout = null;
+                clearPendingUpiCheckout();
                 closeUpiPaymentModal();
-                completeBookingSuccessUI(statusData, paidInfo.userDetails, paidInfo.qty, paidInfo.totalAmount);
+                const userDetails = paidInfo.userDetails || statusData.userDetails || { name: '-', email: '' };
+                const qty = paidInfo.qty || statusData.quantity || 1;
+                const totalAmount = paidInfo.totalAmount || statusData.totalAmount || 0;
+                completeBookingSuccessUI(statusData, userDetails, qty, totalAmount);
             } else if (statusData.status === 'cancelled' || statusData.status === 'failed') {
                 stopUpiPolling();
+                clearPendingUpiCheckout();
                 document.getElementById('upiWaitRejectedBox').classList.remove('hidden');
             }
         } catch (e) {}
     }
 
+    async function restorePendingUpiOrder() {
+        const saved = loadPendingUpiCheckout();
+        if (!saved) return;
+        pendingUpiCheckout = saved;
+
+        try {
+            const res = await fetch(`${API_BASE_URL}/upi-status/${saved.bookingOrderId}?userId=${encodeURIComponent(userId)}`);
+            if (res.status === 404) {
+                clearPendingUpiCheckout();
+                return;
+            }
+            const statusData = await res.json();
+            if (!res.ok) {
+                syncResumeUpiBanner();
+                return;
+            }
+
+            if (statusData.status === 'confirmed' && statusData.ticketId) {
+                clearPendingUpiCheckout();
+                const userDetails = saved.userDetails || statusData.userDetails || { name: '-', email: '' };
+                const qty = saved.qty || statusData.quantity || 1;
+                const totalAmount = saved.totalAmount || statusData.totalAmount || 0;
+                completeBookingSuccessUI(statusData, userDetails, qty, totalAmount);
+            } else if (statusData.status === 'pending_verification') {
+                saved.submitted = true;
+                openUpiPaymentModal(saved, { showWaiting: true });
+            } else if (statusData.status === 'pending') {
+                if (saved.launchedApp) {
+                    openUpiPaymentModal(saved, { highlightConfirm: true });
+                } else {
+                    syncResumeUpiBanner();
+                }
+            } else if (statusData.status === 'cancelled' || statusData.status === 'failed') {
+                clearPendingUpiCheckout();
+            }
+        } catch (e) {
+            syncResumeUpiBanner();
+        }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && pendingUpiCheckout) {
+            checkUpiApprovalStatus();
+        }
+    });
+
     document.getElementById('checkUpiStatusBtn').addEventListener('click', checkUpiApprovalStatus);
 
     document.getElementById('backToUpiPayBtn').addEventListener('click', () => {
         stopUpiPolling();
+        if (pendingUpiCheckout) {
+            pendingUpiCheckout.submitted = false;
+            savePendingUpiCheckout(pendingUpiCheckout);
+        }
         document.getElementById('upiWaitingSection').classList.add('hidden');
         document.getElementById('upiPayStepSection').classList.remove('hidden');
     });
@@ -406,22 +572,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (data.status === 'confirmed' && data.ticketId) {
                 const paidInfo = pendingUpiCheckout;
-                pendingUpiCheckout = null;
+                clearPendingUpiCheckout();
                 closeUpiPaymentModal();
                 completeBookingSuccessUI(data, paidInfo.userDetails, paidInfo.qty, paidInfo.totalAmount);
                 return;
             }
 
             // Show waiting screen until Admin verifies payment and clicks Approve
-            document.getElementById('upiPayStepSection').classList.add('hidden');
-            document.getElementById('upiWaitingSection').classList.remove('hidden');
-            document.getElementById('upiWaitRejectedBox').classList.add('hidden');
-            document.getElementById('upiWaitOrderRef').textContent = String(pendingUpiCheckout.bookingOrderId).slice(-8).toUpperCase();
-            const emailTarget = pendingUpiCheckout.userDetails?.email || 'your email';
-            document.getElementById('upiWaitInfoText').textContent = `Once your ₹${pendingUpiCheckout.totalAmount} payment is verified, your E-Ticket QR will open automatically here and be sent to ${emailTarget}.`;
-
-            stopUpiPolling();
-            upiPollTimer = setInterval(checkUpiApprovalStatus, 4000);
+            pendingUpiCheckout.submitted = true;
+            savePendingUpiCheckout(pendingUpiCheckout);
+            showUpiWaitingState(pendingUpiCheckout);
         } catch (err) {
             showUpiError('Connection error. Please try again.');
         } finally {

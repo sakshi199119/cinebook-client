@@ -9,6 +9,7 @@ const Booking = require('../models/Booking');
 const { authAdmin, authScannerOrAdmin } = require('../middleware/auth');
 const jwt = require('jsonwebtoken');
 const { finalizeConfirmedBooking } = require('../services/bookingConfirmationService');
+const { sendBookingEmail } = require('../services/emailService');
 
 const timingSafeMatch = (provided, expected) => {
     if (typeof provided !== 'string' || typeof expected !== 'string') return false;
@@ -109,10 +110,17 @@ router.get('/bookings', authAdmin, async (req, res) => {
 // GET /api/admin/upi-pending - List UPI payments awaiting Admin verification (Admin only)
 router.get('/upi-pending', authAdmin, async (req, res) => {
     try {
-        const pending = await Booking.find({ status: 'pending_verification' })
-            .select('_id userDetails.name seats quantity totalAmount createdAt status')
+        const pending = await Booking.find({
+            paymentMethod: 'upi',
+            status: { $in: ['pending_verification', 'pending'] }
+        })
+            .select('_id userDetails.name userDetails.email userDetails.phone seats quantity totalAmount createdAt status')
             .sort({ createdAt: -1 })
             .limit(100);
+        pending.sort((a, b) => {
+            if (a.status === b.status) return 0;
+            return a.status === 'pending_verification' ? -1 : 1;
+        });
         res.json(pending);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -141,12 +149,68 @@ router.post('/upi-approve/:id', authAdmin, async (req, res) => {
         });
 
         res.json({
-            message: 'Payment approved and E-Ticket issued.',
+            message: result.emailSent
+                ? 'Payment approved and E-Ticket emailed.'
+                : 'Payment approved and E-Ticket issued (email not delivered — check SMTP settings).',
             bookingId: result.bookingId,
-            ticketId: result.ticketId
+            ticketId: result.ticketId,
+            emailSent: Boolean(result.emailSent)
         });
     } catch (err) {
         res.status(err.statusCode || 500).json({ error: err.message });
+    }
+});
+
+// POST /api/admin/resend-email/:id - Resend confirmed E-Ticket email (Admin only)
+router.post('/resend-email/:id', authAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ error: 'Invalid booking ID.' });
+        }
+
+        const booking = await Booking.findById(id).populate({
+            path: 'showId',
+            populate: { path: 'movieId' }
+        });
+        if (!booking || booking.status !== 'confirmed' || !booking.ticketId) {
+            return res.status(404).json({ error: 'Confirmed booking not found.' });
+        }
+
+        let qrCodeDataURL = booking.qrCodeDataURL;
+        if (!qrCodeDataURL) {
+            const QRCode = require('qrcode');
+            qrCodeDataURL = await QRCode.toDataURL(booking.ticketId, {
+                width: 260,
+                margin: 2,
+                errorCorrectionLevel: 'M'
+            });
+            await Booking.updateOne({ _id: booking._id }, { qrCodeDataURL });
+        }
+
+        const emailSent = await sendBookingEmail({
+            bookingId: booking._id,
+            ticketId: booking.ticketId,
+            userDetails: booking.userDetails,
+            movieTitle: booking.showId?.movieId?.title || 'भव्य क्रिसमस महोत्सव 2026 पुणे',
+            time: booking.showId?.time || '',
+            seats: booking.seats,
+            totalAmount: booking.totalAmount,
+            razorpayPaymentId: booking.razorpayPaymentId,
+            qrCodeDataURL
+        });
+
+        if (emailSent) {
+            await Booking.updateOne({ _id: booking._id }, { ticketEmailSent: true });
+            return res.json({ message: 'Ticket email sent successfully.', emailSent: true });
+        }
+
+        return res.status(502).json({
+            error: 'Email delivery failed. Check SMTP_HOST/SMTP_USER/SMTP_PASS/EMAIL_FROM on your server.',
+            emailSent: false
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
     }
 });
 

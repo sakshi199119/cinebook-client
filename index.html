@@ -119,6 +119,25 @@
                 <div
                     class="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-white via-blue-50/40 to-amber-50/40 space-y-6">
 
+                    <!-- Resume Pending UPI Banner (shown if user has an unverified UPI order) -->
+                    <div id="resumeUpiBanner"
+                        class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-xs">
+                        <div class="min-w-0">
+                            <p id="resumeUpiTitle" class="text-xs font-extrabold text-amber-950">Pending UPI Payment Verification</p>
+                            <p id="resumeUpiSubtext" class="text-[11px] text-amber-800 truncate">Tap to check approval &amp; open your E-Ticket.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" id="resumeUpiBtn"
+                                class="px-3 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+                                Open
+                            </button>
+                            <button type="button" id="dismissResumeUpiBtn" aria-label="Dismiss pending payment banner"
+                                class="w-8 h-9 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer">
+                                &#10005;
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- Inline Booking Workflow (At Top) -->
                     <form id="bookingForm" novalidate class="border-b border-slate-200/80 pb-6">
                         <!-- Step 1: Select Passes -->
@@ -596,7 +615,7 @@
         </div>
     </div>
 
-    <script src="script.js?v=20261219b"></script>
+    <script src="script.js?v=20261219c"></script>
 </body>
 
 </html>
