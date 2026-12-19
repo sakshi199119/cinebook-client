@@ -64,9 +64,9 @@ const sortSeatNumbers = (seats) => {
 router.get('/config', (req, res) => {
     res.json({
         paymentMode: (process.env.PAYMENT_MODE || 'upi').toLowerCase(),
-        upiId: process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici',
-        upiMerchantName: process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS',
-        upiQrUrl: process.env.UPI_QR_URL || 'image/upi-qr.jpg',
+        upiId: process.env.UPI_ID || 'SBIBHIM.INSTANT48158585932759798@sbipay',
+        upiMerchantName: process.env.UPI_MERCHANT_NAME || 'SBI Payments',
+        upiQrUrl: process.env.UPI_QR_URL || 'image/upi-qr.jpg?v=20261219b',
         razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
         gstRate: getGstRate()
     });
@@ -326,29 +326,27 @@ router.post('/create-upi-order', async (req, res) => {
             userDetails: prep.userDetails
         });
 
-        const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
-        const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
-        const isDefaultEazypay = upiId.toLowerCase() === 'mstuneboss.eazypay@icici';
-        const upiTr = process.env.UPI_TR !== undefined
-            ? process.env.UPI_TR
-            : (isDefaultEazypay ? 'EZYS9999940280' : '');
-        const upiMc = process.env.UPI_MC !== undefined
-            ? process.env.UPI_MC
-            : (isDefaultEazypay ? 'NULL' : '');
-        const safePn = isDefaultEazypay
-            ? 'M/S.TUNEBOSS%20'
-            : encodeURIComponent(upiMerchantName);
-        const queryParts = [
-            `pa=${upiId}`,
-            `pn=${safePn}`,
-            ...(upiTr ? [`tr=${encodeURIComponent(upiTr)}`] : []),
-            'cu=INR',
-            ...(upiMc ? [`mc=${encodeURIComponent(upiMc)}`] : []),
-            ...(isDefaultEazypay ? [] : [`am=${Number(prep.totalAmount).toFixed(2)}`])
-        ];
-        const upiUri = `upi://pay?${queryParts.join('&')}`;
-        let upiQrUrl = process.env.UPI_QR_URL || 'image/upi-qr.jpg';
-        if (!isDefaultEazypay && !process.env.UPI_QR_URL) {
+        const upiId = process.env.UPI_ID || 'SBIBHIM.INSTANT48158585932759798@sbipay';
+        const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'SBI Payments';
+        const isDefaultSbiStatic = upiId.toLowerCase() === 'sbibhim.instant48158585932759798@sbipay';
+        let upiUri;
+        if (isDefaultSbiStatic && !process.env.UPI_TR && !process.env.UPI_MC) {
+            upiUri = `upi://pay?pa=${upiId}&tn=StaticQR&mode=01&orgid=180080&purpose=00`;
+        } else {
+            const upiTr = process.env.UPI_TR || '';
+            const upiMc = process.env.UPI_MC || '';
+            const queryParts = [
+                `pa=${upiId}`,
+                `pn=${encodeURIComponent(upiMerchantName)}`,
+                ...(upiTr ? [`tr=${encodeURIComponent(upiTr)}`] : []),
+                'cu=INR',
+                ...(upiMc ? [`mc=${encodeURIComponent(upiMc)}`] : []),
+                `am=${Number(prep.totalAmount).toFixed(2)}`
+            ];
+            upiUri = `upi://pay?${queryParts.join('&')}`;
+        }
+        let upiQrUrl = process.env.UPI_QR_URL || 'image/upi-qr.jpg?v=20261219b';
+        if (!isDefaultSbiStatic && !process.env.UPI_QR_URL) {
             const QRCode = require('qrcode');
             upiQrUrl = await QRCode.toDataURL(upiUri, {
                 width: 280,

@@ -22,9 +22,9 @@ const state = {
     showTime: 'सुबह 10:00 से शाम 5:00 बजे तक',
     venue: 'मोतीलाल गोपालदास मथुरावाला स्पोर्ट ग्राउण्ड, बानउडी बाजार',
     paymentMode: 'upi',
-    upiId: 'MSTUNEBOSS.eazypay@icici',
-    upiMerchantName: 'M/S.TUNEBOSS',
-    upiQrUrl: 'image/upi-qr.jpg',
+    upiId: 'SBIBHIM.INSTANT48158585932759798@sbipay',
+    upiMerchantName: 'SBI Payments',
+    upiQrUrl: 'image/upi-qr.jpg?v=20261219b',
     razorpayKeyId: ''
 };
 
@@ -298,7 +298,10 @@ document.addEventListener('DOMContentLoaded', () => {
         stopUpiPolling();
         pendingUpiCheckout = orderInfo;
         const formattedAmt = `₹${Number(orderInfo.totalAmount).toLocaleString('en-IN')}`;
-        const upiHref = orderInfo.upiUri || `upi://pay?pa=${encodeURIComponent(orderInfo.upiId || state.upiId)}&pn=${encodeURIComponent(orderInfo.upiMerchantName || state.upiMerchantName)}&am=${Number(orderInfo.totalAmount).toFixed(2)}&cu=INR`;
+        const fallbackUpiId = orderInfo.upiId || state.upiId;
+        const upiHref = orderInfo.upiUri || (fallbackUpiId.toLowerCase() === 'sbibhim.instant48158585932759798@sbipay'
+            ? `upi://pay?pa=${fallbackUpiId}&tn=StaticQR&mode=01&orgid=180080&purpose=00`
+            : `upi://pay?pa=${encodeURIComponent(fallbackUpiId)}&pn=${encodeURIComponent(orderInfo.upiMerchantName || state.upiMerchantName)}&am=${Number(orderInfo.totalAmount).toFixed(2)}&cu=INR`);
         const upiQuery = upiHref.includes('?') ? upiHref.slice(upiHref.indexOf('?')) : '';
 
         document.getElementById('upiMerchantHeading').textContent = orderInfo.upiMerchantName || state.upiMerchantName;
