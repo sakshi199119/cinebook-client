@@ -326,7 +326,6 @@ router.post('/create-upi-order', async (req, res) => {
             userDetails: prep.userDetails
         });
 
-        const QRCode = require('qrcode');
         const upiId = process.env.UPI_ID || 'MSTUNEBOSS.eazypay@icici';
         const upiMerchantName = process.env.UPI_MERCHANT_NAME || 'M/S.TUNEBOSS';
         const isDefaultEazypay = upiId.toLowerCase() === 'mstuneboss.eazypay@icici';
@@ -345,14 +344,18 @@ router.post('/create-upi-order', async (req, res) => {
             ...(upiTr ? [`tr=${encodeURIComponent(upiTr)}`] : []),
             'cu=INR',
             ...(upiMc ? [`mc=${encodeURIComponent(upiMc)}`] : []),
-            `am=${Number(prep.totalAmount).toFixed(2)}`
+            ...(isDefaultEazypay ? [] : [`am=${Number(prep.totalAmount).toFixed(2)}`])
         ];
         const upiUri = `upi://pay?${queryParts.join('&')}`;
-        const upiQrDataUrl = await QRCode.toDataURL(upiUri, {
-            width: 280,
-            margin: 2,
-            errorCorrectionLevel: 'M'
-        });
+        let upiQrUrl = process.env.UPI_QR_URL || 'image/upi-qr.jpg';
+        if (!isDefaultEazypay && !process.env.UPI_QR_URL) {
+            const QRCode = require('qrcode');
+            upiQrUrl = await QRCode.toDataURL(upiUri, {
+                width: 280,
+                margin: 2,
+                errorCorrectionLevel: 'M'
+            });
+        }
 
         res.json({
             bookingOrderId: booking._id,
@@ -361,7 +364,7 @@ router.post('/create-upi-order', async (req, res) => {
             upiId,
             upiMerchantName,
             upiUri,
-            upiQrUrl: upiQrDataUrl
+            upiQrUrl
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

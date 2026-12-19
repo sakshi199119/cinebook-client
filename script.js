@@ -371,6 +371,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('checkUpiStatusBtn').addEventListener('click', checkUpiApprovalStatus);
 
+    document.getElementById('backToUpiPayBtn').addEventListener('click', () => {
+        stopUpiPolling();
+        document.getElementById('upiWaitingSection').classList.add('hidden');
+        document.getElementById('upiPayStepSection').classList.remove('hidden');
+    });
+
     document.getElementById('upiConfirmForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!pendingUpiCheckout) return;
